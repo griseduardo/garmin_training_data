@@ -40,7 +40,7 @@ The app has no access to the Garmin Connect training data. Issue #9 asks for the
 | The key cannot be used directly on data calls; there is no refresh token; a token lasts 24 hours or until the key expires | doc | https://developer.garmin.com/gc-developer-program/personal/personal-faq/, read 2026-12-24 |
 | The token endpoint answers the JWT as the plain response body | doc | Garmin's official client `garmin/connect-personal-api-python@958ef58`, `src/garmin_personal_api/auth.py` line 130 (`response.text.strip()`) |
 | Data calls go to `https://personal.connectapi.garmin.com<path>` with `Authorization: Bearer <token>` and `Accept: application/json` | doc | same client, `constants.py` (`DEFAULT_BASE_URL`) and `client.py` `update_bearer_token` / `_get_response` |
-| `GET /activity-service/activity/activityTypes/simple` answers a JSON array of objects with a `key` field | doc | same client, `tests/test_client.py` lines 282-289 (test doubles, not a recorded response); Q7 would turn this row into `sandbox` |
+| `GET /activity-service/activity/activityTypes/simple` answers status 200 with a JSON array | sandbox | 2026-12-24: check C2 with the user's key printed `Garmin connection OK: 156 activity types` |
 | The API has rate limits, numbers not published; a revoked or expired token answers 401 | doc | personal-faq (rate limits); client README "Bearer-token cache" (401) |
 
 ## Assumptions & Open Questions

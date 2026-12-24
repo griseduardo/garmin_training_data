@@ -1,3 +1,5 @@
+require "net/http"
+
 module Garmin
   class Client
     class HttpError < StandardError
