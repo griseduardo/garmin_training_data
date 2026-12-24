@@ -51,8 +51,9 @@ None - the app touches no third party; Garmin Connect integration is out of scop
 - Q5 Versions Ruby 4.0, Rails 8.1.4.1, Postgres 19 (Ruby 4.1 has no official Docker image yet; checked 2026-12-24): "os pontos de confirmação pode aconfirmar e aprovar a spec" - criteria BACK-04, BACK-09
 - Q6 Must never list only N1 (master.key or a database password committed): "os pontos de confirmação pode aconfirmar e aprovar a spec" - criteria BACK-06
 - Q8 Secrets through environment variables instead of Rails credentials, as the open Rails apps checked (once-campfire, fizzy, rubygems.org, mastodon) do: "se basear em variáveis de ambiente mesmo" - criteria BACK-06, BACK-10; N1
-- Q9 Tests of the generated setup in `spec/setup/` (BACK-01, BACK-02, BACK-03, BACK-04, BACK-07, BACK-09), before the first commit: "remover os testes em spec/setup" - criteria BACK-01, BACK-02, BACK-03, BACK-04, BACK-07, BACK-09 lose their automated test; how they are proven is open
-- Q10 Requirement ID in the test name of the health check: "remover BACK-05 do texto do teste" - criteria BACK-05 loses its proof by name; how it is proven is open
+- Q9 Tests of the generated setup in `spec/setup/` (BACK-01, BACK-02, BACK-03, BACK-04, BACK-07, BACK-09), before the first commit: "remover os testes em spec/setup" - criteria BACK-01, BACK-02, BACK-03, BACK-04, BACK-07, BACK-09 lose their automated test; proven by checks C1-C4, C7, C9 (Q11)
+- Q10 Requirement ID in the test name of the health check: "remover BACK-05 do texto do teste" - criteria BACK-05 loses its proof by name; proven by check C5 (Q11)
+- Q11 How requirements without an ID in a test name are proven: "Checagens manuais" - checks C1-C10 cover BACK-01 to BACK-10
 - Q7 `.specs/` tracked in git, committed with the code: "os pontos de confirmação pode aconfirmar e aprovar a spec" - AD-001
 
 ## User Stories
@@ -83,6 +84,41 @@ None - the app touches no third party; Garmin Connect integration is out of scop
 ## Sources
 
 - https://github.com/griseduardo/garmin_training_data/issues/2 - the scope, the acceptance criteria and the out-of-scope line
+
+
+## Checks
+
+Each check is one command run alone at the repository root, judged by its exit code, with Docker Desktop running.
+
+**C1** - The Rails application lives at the repository root (BACK-01)
+Proof: `test -f config/application.rb && test ! -e backend && test ! -e frontend`
+
+**C2** - The application runs in API-only mode (BACK-02)
+Proof: `docker compose run --rm --no-deps web bin/rails runner 'exit(Rails.application.config.api_only == true ? 0 : 1)'`
+
+**C3** - Every environment uses the postgresql adapter and the test suite connects to Postgres (BACK-03)
+Proof: `docker compose run --rm -e RAILS_ENV=test web bin/rails runner 'c = YAML.safe_load(ERB.new(File.read("config/database.yml")).result, aliases: true); dbs = [c["development"], c["test"], *c["production"].values]; exit(dbs.all? { |d| d["adapter"] == "postgresql" } && ActiveRecord::Base.connection.adapter_name == "PostgreSQL" ? 0 : 1)'`
+
+**C4** - `docker compose up` starts a Postgres 19 container and the Rails server (BACK-04)
+Proof: `docker compose up -d --wait; docker compose exec -T db psql -U postgres -tAc "SHOW server_version_num" | grep -q "^19" && docker compose ps --status running --services | grep -qx web; status=$?; docker compose down; exit $status`
+
+**C5** - `GET /up` answers HTTP status 200 (BACK-05)
+Proof: run rspec | responds to GET /up with HTTP status 200
+
+**C6** - No secret file is tracked and the database password comes from the environment (BACK-06)
+Proof: `test -z "$(git ls-files config/master.key config/credentials.yml.enc .kamal/secrets '.env*')" && grep -q 'password: <%= ENV\["GARMIN_TRAINING_DATA_DATABASE_PASSWORD"\] %>' config/database.yml && ! grep -qE '^\s+password:\s*[^<[:space:]]' config/database.yml`
+
+**C7** - RSpec is the test framework and no `test/` folder exists (BACK-07)
+Proof: `test -f .rspec && test -f spec/rails_helper.rb && test ! -e test && grep -q "^    rspec-rails " Gemfile.lock`
+
+**C8** - No models, controllers, migrations or routes beyond the generated ones (BACK-08)
+Proof: `test "$(ls app/models)" = "$(printf 'application_record.rb\nconcerns')" && test "$(ls app/controllers)" = "$(printf 'application_controller.rb\nconcerns')" && test ! -d db/migrate && test "$(grep -cvE '^\s*(#|$)' config/routes.rb)" = 3 && grep -q 'get "up" => "rails/health#show", as: :rails_health_check' config/routes.rb`
+
+**C9** - The application runs on Ruby 4.0 and Rails 8.1.4.1 (BACK-09)
+Proof: `docker compose run --rm --no-deps web bin/rails runner 'exit(RUBY_VERSION.start_with?("4.0.") && Rails.version == "8.1.4.1" ? 0 : 1)'`
+
+**C10** - In production `secret_key_base` comes from `SECRET_KEY_BASE`, and no credentials file is tracked (BACK-10)
+Proof: `docker compose run --rm --no-deps -e RAILS_ENV=production -e SECRET_KEY_BASE=check-value web bin/rails runner 'exit(Rails.application.secret_key_base == "check-value" ? 0 : 1)' && test -z "$(git ls-files 'config/credentials*')"`
 
 ---
 
