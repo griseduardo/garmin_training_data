@@ -74,6 +74,104 @@ RSpec.describe "bin/rails garmin:check_connection" do
     expect(exit_status).to eq(0)
   end
 
+  [ nil, "", "   " ].each do |missing_key|
+    it "reports a missing API key as #{missing_key.inspect} and exits with status 1 without any request" do
+      ENV["GARMIN_API_KEY"] = missing_key
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("GARMIN_API_KEY is not set\n")
+      expect(exit_status).to eq(1)
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+  end
+
+  it "reports a rejected token request and exits with status 1 without requesting activity types" do
+    stub_token(status: 401, body: "Unauthorized")
+    stub_activity_types
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin authentication failed: HTTP 401\n")
+    expect(exit_status).to eq(1)
+    expect(a_request(:get, activity_types_url)).not_to have_been_made
+  end
+
+  it "reports a failed activity types request with its status and exits with status 1" do
+    stub_token
+    stub_activity_types(status: 500, body: "Internal Server Error")
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin activity types request failed: HTTP 500\n")
+    expect(exit_status).to eq(1)
+  end
+
+  [ '{"key":"running"}', "not json" ].each do |body|
+    it "reports an activity types body that is not a JSON array (#{body}) and exits with status 1" do
+      stub_token
+      stub_activity_types(body: body)
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("Garmin activity types request failed: HTTP 200\n")
+      expect(exit_status).to eq(1)
+    end
+  end
+
+  it "reports a request that gets no response in time with the exception class and exits with status 1" do
+    stub_request(:post, token_url).to_timeout
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin request failed: Net::OpenTimeout\n")
+    expect(exit_status).to eq(1)
+  end
+
+  it "reports a connection failure with the exception class and exits with status 1" do
+    stub_token
+    stub_request(:get, activity_types_url).to_raise(Errno::ECONNREFUSED)
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin request failed: Errno::ECONNREFUSED\n")
+    expect(exit_status).to eq(1)
+  end
+
+  it "waits at most 30 seconds to connect and to read each response" do
+    stub_token
+    stub_activity_types
+    timeouts = []
+    allow(Net::HTTP).to receive(:start).and_wrap_original do |original, *arguments, **options, &block|
+      timeouts << options.slice(:open_timeout, :read_timeout)
+      original.call(*arguments, **options, &block)
+    end
+
+    run_check_connection
+
+    expect(timeouts).to eq([ { open_timeout: 30, read_timeout: 30 } ] * 2)
+  end
+
+  {
+    "success" => -> { stub_token(body: "secret-bearer-token"); stub_activity_types },
+    "rejected token" => -> { stub_token(status: 401, body: "bad key #{api_key}") },
+    "failed activity types" => -> { stub_token(body: "secret-bearer-token"); stub_activity_types(status: 403, body: "secret-bearer-token") },
+    "timeout" => -> { stub_token(body: "secret-bearer-token"); stub_request(:get, activity_types_url).to_timeout }
+  }.each do |scenario, stub_scenario|
+    it "keeps the API key and the bearer token out of the output and the Rails log on #{scenario}" do
+      instance_exec(&stub_scenario)
+      log = StringIO.new
+      original_logger = Rails.logger
+      Rails.logger = ActiveSupport::Logger.new(log)
+
+      output, = run_check_connection
+
+      Rails.logger = original_logger
+      expect(output + log.string).not_to include(api_key)
+      expect(output + log.string).not_to include("secret-bearer-token")
+    end
+  end
+
   it "refuses real HTTP connections to external hosts during the suite" do
     expect { Net::HTTP.get(URI("https://personal.connectapi.garmin.com/")) }.to raise_error(WebMock::NetConnectNotAllowedError)
   end

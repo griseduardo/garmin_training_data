@@ -120,6 +120,21 @@ Proof: run rspec | prints the number of activity types and exits with status 0
 **C6** - The suite refuses real HTTP connections (GARM-10)
 Proof: run rspec | refuses real HTTP connections to external hosts during the suite
 
+**C7** - A missing or blank API key is reported with no request (GARM-04)
+Proof: run rspec | reports a missing API key as "   " and exits with status 1 without any request
+
+**C8** - A rejected token request is reported with its status and no activity types request (GARM-05)
+Proof: run rspec | reports a rejected token request and exits with status 1 without requesting activity types
+
+**C9** - A failed activity types request is reported with its status (GARM-06)
+Proof: run rspec | reports a failed activity types request with its status and exits with status 1
+
+**C10** - A request with no response in time is reported with the exception class (GARM-07)
+Proof: run rspec | reports a request that gets no response in time with the exception class and exits with status 1
+
+**C11** - The API key and the bearer token stay out of the output and the Rails log (GARM-08)
+Proof: run rspec | keeps the API key and the bearer token out of the output and the Rails log on rejected token
+
 ---
 
 **Run rspec**: `docker compose run --rm -e RAILS_ENV=test web bash -c "bin/rails db:prepare && bundle exec rspec --format documentation"`
