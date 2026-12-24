@@ -17,6 +17,7 @@ services:
       dockerfile: Dockerfile.dev
     environment:
       DATABASE_URL: postgres://postgres@db:5432
+      GARMIN_API_KEY: ${GARMIN_API_KEY}
     ports:
       - "3000:3000"
     volumes:

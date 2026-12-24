@@ -38,3 +38,6 @@
 
 /.specs/features/*/proofs.md
 /.specs/features/*/verification.md
+
+/.specs/LESSONS.md
+/.specs/lessons.json
