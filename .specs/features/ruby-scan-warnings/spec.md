@@ -88,7 +88,7 @@ The `scan_ruby` job of the CI workflow fails on `main` (run 51649404276, job 159
 
 ## Checks
 
-C1-C6 and C8 are each one command run alone at the repository root, judged by its exit code, with Docker running and after `docker compose build`. C7 is the user's own look at GitHub Actions, logged on a `**Walked:**` line with their words.
+Every check but C7 is one command run alone at the repository root, judged by its exit code, with Docker running and after `docker compose build`. C7 is the user's own look at GitHub Actions, logged with their words on a Walked line once they confirm it.
 
 **C1** - image_processing is declared as `~> 2.3` and locked at 2.3.1 or later (SCAN-01)
 Proof: `grep -q '^gem "image_processing", "~> 2.3"$' Gemfile && docker compose run --rm --no-deps web ruby -rbundler -e 'spec = Bundler::LockfileParser.new(File.read("Gemfile.lock")).specs.find { |s| s.name == "image_processing" }; exit(spec && spec.version >= Gem::Version.new("2.3.1") ? 0 : 1)'`
