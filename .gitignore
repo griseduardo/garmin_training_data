@@ -35,3 +35,6 @@
 
 /.kamal/secrets*
 
+
+/.specs/features/*/proofs.md
+/.specs/features/*/verification.md
