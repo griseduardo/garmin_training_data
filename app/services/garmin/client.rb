@@ -19,13 +19,14 @@ module Garmin
     TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token".freeze
     ACTIVITY_TYPES_PATH = "/activity-service/activity/activityTypes/simple".freeze
     TIMEOUT_SECONDS = 30
+    UNAUTHORIZED = 401
 
     def initialize(api_key:)
       @api_key = api_key
     end
 
     def activity_types
-      response = connection.get(ACTIVITY_TYPES_PATH, nil, "Authorization" => "Bearer #{access_token}", "Accept" => "application/json")
+      response = authorized_get(ACTIVITY_TYPES_PATH)
       raise RequestError, response.status unless response.status == 200
 
       parse_array(response)
@@ -33,8 +34,24 @@ module Garmin
 
     private
 
-    def access_token
-      cached_access_token || new_access_token
+    def authorized_get(path)
+      cached_token = cached_access_token
+      if cached_token
+        response = get_with_token(path, cached_token)
+        return response unless response.status == UNAUTHORIZED
+      end
+      get_with_new_token(path)
+    end
+
+    def get_with_new_token(path)
+      Rails.cache.delete(cache_key)
+      response = get_with_token(path, new_access_token)
+      Rails.cache.delete(cache_key) if response.status == UNAUTHORIZED
+      response
+    end
+
+    def get_with_token(path, token)
+      connection.get(path, nil, "Authorization" => "Bearer #{token}", "Accept" => "application/json")
     end
 
     def cached_access_token

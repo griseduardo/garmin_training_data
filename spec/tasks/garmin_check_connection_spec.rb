@@ -281,6 +281,50 @@ RSpec.describe "bin/rails garmin:check_connection" do
     end
   end
 
+  def stub_activity_types_for(token, status:)
+    stub_request(:get, activity_types_url)
+      .with(headers: { "Authorization" => "Bearer #{token}" })
+      .to_return(status: status, body: activity_types.to_json, headers: { "Content-Type" => "application/json" })
+  end
+
+  it "replaces a cached token rejected with 401 and repeats the call once" do
+    revoked_token = jwt(expires_at: 12.hours.from_now)
+    Rails.cache.write(cache_key, revoked_token)
+    stub_token
+    stub_activity_types_for(revoked_token, status: 401)
+    stub_activity_types_for(access_token, status: 200)
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin connection OK: 3 activity types\n")
+    expect(exit_status).to eq(0)
+    expect(a_request(:post, token_url)).to have_been_made.once
+    expect(a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{revoked_token}" })).to have_been_made.once
+    expect(a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{access_token}" })).to have_been_made.once
+    expect(Rails.cache.read(cache_key)).to eq(access_token)
+  end
+
+  {
+    "with an empty cache" => { cached_token: nil, activity_types_requests: 1 },
+    "after a cached token was rejected" => { cached_token: :revoked, activity_types_requests: 2 }
+  }.each do |scenario, setup|
+    it "reports a 401 on a fresh token and deletes it from the cache (#{scenario})" do
+      revoked_token = jwt(expires_at: 12.hours.from_now)
+      Rails.cache.write(cache_key, revoked_token) if setup[:cached_token]
+      stub_token
+      stub_activity_types_for(revoked_token, status: 401)
+      stub_activity_types_for(access_token, status: 401)
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("Garmin activity types request failed: HTTP 401\n")
+      expect(exit_status).to eq(1)
+      expect(a_request(:post, token_url)).to have_been_made.once
+      expect(a_request(:get, activity_types_url)).to have_been_made.times(setup[:activity_types_requests])
+      expect(Rails.cache.exist?(cache_key)).to be(false)
+    end
+  end
+
   it "reports a rejected token request and leaves the cache without a token" do
     stub_token(status: 403, body: "Forbidden")
     stub_activity_types
