@@ -34,13 +34,31 @@ module Garmin
     private
 
     def access_token
+      cached_access_token || new_access_token
+    end
+
+    def cached_access_token
+      cached_value = Rails.cache.read(cache_key)
+      cached_value if cached_value && AccessToken.new(cached_value).reusable?
+    end
+
+    def new_access_token
+      token = AccessToken.new(request_token)
+      raise InvalidTokenError unless token.unexpired?
+
+      Rails.cache.write(cache_key, token.value, expires_at: token.reusable_until) if token.reusable?
+      token.value
+    end
+
+    def request_token
       response = connection.post(TOKEN_PATH, nil, "Authorization" => "ApiKey #{@api_key}")
       raise AuthenticationError, response.status unless response.success?
 
-      token = response.body.to_s.strip
-      raise InvalidTokenError if token.match?(LINE_BREAK)
+      response.body.to_s.strip
+    end
 
-      token
+    def cache_key
+      "garmin/access_token/#{Digest::SHA256.hexdigest(@api_key)}"
     end
 
     def parse_array(response)

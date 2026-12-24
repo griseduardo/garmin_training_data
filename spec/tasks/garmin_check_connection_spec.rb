@@ -2,7 +2,11 @@ require "rails_helper"
 require "rake"
 
 RSpec.describe "bin/rails garmin:check_connection" do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:api_key) { "test-personal-api-key" }
+  let(:access_token) { jwt }
+  let(:cache_key) { "garmin/access_token/#{Digest::SHA256.hexdigest(api_key)}" }
   let(:token_url) { "https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token" }
   let(:activity_types_url) { "https://personal.connectapi.garmin.com/activity-service/activity/activityTypes/simple" }
   let(:activity_types) { [ { "key" => "running" }, { "key" => "trail_running", "parent" => "running" }, { "key" => "cycling" } ] }
@@ -13,10 +17,25 @@ RSpec.describe "bin/rails garmin:check_connection" do
 
   around do |example|
     original_key = ENV["GARMIN_API_KEY"]
+    original_cache = Rails.cache
     ENV["GARMIN_API_KEY"] = api_key
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
     example.run
   ensure
     ENV["GARMIN_API_KEY"] = original_key
+    Rails.cache = original_cache
+  end
+
+  def base64url(text)
+    Base64.urlsafe_encode64(text, padding: false)
+  end
+
+  def jwt_with_payload(payload)
+    [ { "alg" => "RS256", "typ" => "JWT" }.to_json, payload, "signature" ].map { |part| base64url(part) }.join(".")
+  end
+
+  def jwt(expires_at: 24.hours.from_now)
+    jwt_with_payload({ "exp" => expires_at.to_i }.to_json)
   end
 
   def run_check_connection
@@ -35,7 +54,7 @@ RSpec.describe "bin/rails garmin:check_connection" do
     [ output.string, exit_status ]
   end
 
-  def stub_token(body: "jwt-access-token\n", status: 200)
+  def stub_token(body: "#{access_token}\n", status: 200)
     stub_request(:post, token_url).to_return(status: status, body: body)
   end
 
@@ -54,13 +73,13 @@ RSpec.describe "bin/rails garmin:check_connection" do
   end
 
   it "requests the activity types with the stripped token as bearer and JSON accept" do
-    stub_token(body: "  jwt-access-token\n")
+    stub_token(body: "  #{access_token}\n")
     stub_activity_types
 
     run_check_connection
 
     expect(
-      a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer jwt-access-token", "Accept" => "application/json" })
+      a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{access_token}", "Accept" => "application/json" })
     ).to have_been_made.once
   end
 
@@ -153,23 +172,124 @@ RSpec.describe "bin/rails garmin:check_connection" do
   end
 
   {
-    "success" => -> { stub_token(body: "secret-bearer-token"); stub_activity_types },
+    "success" => -> { stub_token; stub_activity_types },
     "rejected token" => -> { stub_token(status: 401, body: "bad key #{api_key}") },
-    "failed activity types" => -> { stub_token(body: "secret-bearer-token"); stub_activity_types(status: 403, body: "secret-bearer-token") },
-    "timeout" => -> { stub_token(body: "secret-bearer-token"); stub_request(:get, activity_types_url).to_timeout }
+    "failed activity types" => -> { stub_token; stub_activity_types(status: 403, body: access_token) },
+    "timeout" => -> { stub_token; stub_request(:get, activity_types_url).to_timeout }
   }.each do |scenario, stub_scenario|
-    it "keeps the API key and the bearer token out of the output and the Rails log on #{scenario}" do
+    it "keeps the API key and the bearer token out of the output, the Rails log and the cache keys on #{scenario}" do
       instance_exec(&stub_scenario)
       log = StringIO.new
       original_logger = Rails.logger
       Rails.logger = ActiveSupport::Logger.new(log)
+      cache_keys = []
+      %i[read write delete].each do |cache_method|
+        allow(Rails.cache).to receive(cache_method).and_wrap_original do |original, key, *arguments, **options|
+          cache_keys << key
+          original.call(key, *arguments, **options)
+        end
+      end
 
       output, = run_check_connection
 
       Rails.logger = original_logger
       expect(output + log.string).not_to include(api_key)
-      expect(output + log.string).not_to include("secret-bearer-token")
+      expect(output + log.string).not_to include(access_token)
+      expect(cache_keys).not_to be_empty
+      expect(cache_keys.join("\n")).not_to include(api_key)
+      expect(cache_keys.join("\n")).not_to include(access_token)
     end
+  end
+
+  it "requests a token with the API key and stores it under the key digest when the cache is empty" do
+    stub_token
+    stub_activity_types
+
+    run_check_connection
+
+    expect(a_request(:post, token_url).with(headers: { "Authorization" => "ApiKey #{api_key}" })).to have_been_made.once
+    expect(Rails.cache.read(cache_key)).to eq(access_token)
+  end
+
+  it "reuses the cached token as bearer without a token request" do
+    cached_token = jwt(expires_at: 12.hours.from_now)
+    Rails.cache.write(cache_key, cached_token)
+    stub_token
+    stub_activity_types
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin connection OK: 3 activity types\n")
+    expect(exit_status).to eq(0)
+    expect(a_request(:post, token_url)).not_to have_been_made
+    expect(a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{cached_token}" })).to have_been_made.once
+  end
+
+  it "expires the cached token one hour before its exp" do
+    expires_at = Time.current.change(usec: 0) + 24.hours
+    first_token = jwt(expires_at: expires_at)
+    second_token = jwt(expires_at: expires_at + 24.hours)
+    stub_request(:post, token_url).to_return({ body: first_token }, { body: second_token })
+    stub_activity_types
+
+    run_check_connection
+    travel_to(expires_at - 1.hour - 1.second) { run_check_connection }
+
+    expect(a_request(:post, token_url)).to have_been_made.once
+    expect(a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{first_token}" })).to have_been_made.twice
+
+    travel_to(expires_at - 1.hour) { run_check_connection }
+
+    expect(a_request(:post, token_url)).to have_been_made.twice
+    expect(a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{second_token}" })).to have_been_made.once
+  end
+
+  {
+    "not three segments" => -> { "not-a-jwt" },
+    "payload not JSON" => -> { [ base64url("{}"), base64url("not json"), base64url("signature") ].join(".") },
+    "payload not an object" => -> { jwt_with_payload("[1]") },
+    "no exp" => -> { jwt_with_payload({ "sub" => "user" }.to_json) },
+    "exp not a number" => -> { jwt_with_payload({ "exp" => 24.hours.from_now.to_i.to_s }.to_json) },
+    "exp in the past" => -> { jwt(expires_at: 1.second.ago) }
+  }.each do |label, build_token|
+    it "reports a token that is not a JWT with a future exp as invalid without caching it (#{label})" do
+      stub_token(body: instance_exec(&build_token))
+      stub_activity_types
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("Garmin authentication failed: invalid token\n")
+      expect(exit_status).to eq(1)
+      expect(Rails.cache.exist?(cache_key)).to be(false)
+      expect(a_request(:get, activity_types_url)).not_to have_been_made
+    end
+  end
+
+  [ 1.hour, 30.minutes ].each do |time_left|
+    it "uses a token with one hour or less left without caching it (#{time_left.inspect})" do
+      freeze_time
+      short_lived_token = jwt(expires_at: Time.current + time_left)
+      stub_token(body: short_lived_token)
+      stub_activity_types
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("Garmin connection OK: 3 activity types\n")
+      expect(exit_status).to eq(0)
+      expect(a_request(:get, activity_types_url).with(headers: { "Authorization" => "Bearer #{short_lived_token}" })).to have_been_made.once
+      expect(Rails.cache.exist?(cache_key)).to be(false)
+    end
+  end
+
+  it "reports a rejected token request and leaves the cache without a token" do
+    stub_token(status: 403, body: "Forbidden")
+    stub_activity_types
+
+    output, exit_status = run_check_connection
+
+    expect(output).to eq("Garmin authentication failed: HTTP 403\n")
+    expect(exit_status).to eq(1)
+    expect(Rails.cache.exist?(cache_key)).to be(false)
   end
 
   [ "test-personal\napi-key", "test-personal\rapi-key" ].each do |broken_key|
