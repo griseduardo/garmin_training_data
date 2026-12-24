@@ -1,7 +1,5 @@
 module Garmin
   class ConnectionCheck
-    NETWORK_ERRORS = [ Timeout::Error, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError ].freeze
-
     def initialize(api_key:, output:)
       @api_key = api_key
       @output = output
@@ -20,7 +18,7 @@ module Garmin
       failure("Garmin authentication failed: invalid token")
     rescue Client::AuthenticationError => error
       failure("Garmin authentication failed: HTTP #{error.status}")
-    rescue *NETWORK_ERRORS => error
+    rescue Faraday::Error => error
       failure("Garmin request failed: #{error.class.name}")
     end
 

@@ -119,12 +119,12 @@ RSpec.describe "bin/rails garmin:check_connection" do
     end
   end
 
-  it "reports a request that gets no response in time with the exception class and exits with status 1" do
-    stub_request(:post, token_url).to_timeout
+  it "reports a request that gets no response in time with the Faraday exception class and exits with status 1" do
+    stub_request(:post, token_url).to_raise(Net::ReadTimeout)
 
     output, exit_status = run_check_connection
 
-    expect(output).to eq("Garmin request failed: Net::OpenTimeout\n")
+    expect(output).to eq("Garmin request failed: Faraday::TimeoutError\n")
     expect(exit_status).to eq(1)
   end
 
@@ -134,21 +134,21 @@ RSpec.describe "bin/rails garmin:check_connection" do
 
     output, exit_status = run_check_connection
 
-    expect(output).to eq("Garmin request failed: Errno::ECONNREFUSED\n")
+    expect(output).to eq("Garmin request failed: Faraday::ConnectionFailed\n")
     expect(exit_status).to eq(1)
   end
 
   it "waits at most 30 seconds to connect and to read each response" do
     stub_token
     stub_activity_types
-    timeouts = []
-    allow(Net::HTTP).to receive(:start).and_wrap_original do |original, *arguments, **options, &block|
-      timeouts << options.slice(:open_timeout, :read_timeout)
-      original.call(*arguments, **options, &block)
+    http_connections = []
+    allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *arguments|
+      original.call(*arguments).tap { |http| http_connections << http }
     end
 
     run_check_connection
 
+    timeouts = http_connections.map { |http| { open_timeout: http.open_timeout, read_timeout: http.read_timeout } }
     expect(timeouts).to eq([ { open_timeout: 30, read_timeout: 30 } ] * 2)
   end
 
@@ -199,5 +199,17 @@ RSpec.describe "bin/rails garmin:check_connection" do
 
   it "refuses real HTTP connections to external hosts during the suite" do
     expect { Net::HTTP.get(URI("https://personal.connectapi.garmin.com/")) }.to raise_error(WebMock::NetConnectNotAllowedError)
+  end
+
+  it "refuses real HTTP connections through Faraday during the suite" do
+    expect { Faraday.get("https://personal.connectapi.garmin.com/") }.to raise_error(WebMock::NetConnectNotAllowedError)
+  end
+
+  it "uses no Net::HTTP in the application code" do
+    application_files = Dir[Rails.root.join("{app,lib}/**/*.{rb,rake}")]
+    files_using_net_http = application_files.select { |file| File.read(file).match?(%r{Net::HTTP|net/http}) }
+
+    expect(application_files).not_to be_empty
+    expect(files_using_net_http).to be_empty
   end
 end

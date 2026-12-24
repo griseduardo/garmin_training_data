@@ -55,3 +55,5 @@ end
 group :test do
   gem "webmock"
 end
+
+gem "faraday", "~> 2.17"

@@ -133,7 +133,7 @@ Proof: run rspec | reports a rejected token request and exits with status 1 with
 Proof: run rspec | reports a failed activity types request with its status and exits with status 1
 
 **C10** - A request with no response in time is reported with the exception class (GARM-07)
-Proof: run rspec | reports a request that gets no response in time with the exception class and exits with status 1
+Proof: run rspec | reports a request that gets no response in time with the Faraday exception class and exits with status 1
 
 **C11** - The API key and the bearer token stay out of the output and the Rails log (GARM-08)
 Proof: run rspec | keeps the API key and the bearer token out of the output and the Rails log on rejected token

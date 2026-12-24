@@ -1,5 +1,3 @@
-require "net/http"
-
 module Garmin
   class Client
     class HttpError < StandardError
@@ -27,8 +25,8 @@ module Garmin
     end
 
     def activity_types
-      response = perform(Net::HTTP::Get.new(url(ACTIVITY_TYPES_PATH), "Authorization" => "Bearer #{access_token}", "Accept" => "application/json"))
-      raise RequestError, response.code.to_i unless response.code == "200"
+      response = connection.get(ACTIVITY_TYPES_PATH, nil, "Authorization" => "Bearer #{access_token}", "Accept" => "application/json")
+      raise RequestError, response.status unless response.status == 200
 
       parse_array(response)
     end
@@ -36,8 +34,8 @@ module Garmin
     private
 
     def access_token
-      response = perform(Net::HTTP::Post.new(url(TOKEN_PATH), "Authorization" => "ApiKey #{@api_key}"))
-      raise AuthenticationError, response.code.to_i unless response.is_a?(Net::HTTPSuccess)
+      response = connection.post(TOKEN_PATH, nil, "Authorization" => "ApiKey #{@api_key}")
+      raise AuthenticationError, response.status unless response.success?
 
       token = response.body.to_s.strip
       raise InvalidTokenError if token.match?(LINE_BREAK)
@@ -47,21 +45,15 @@ module Garmin
 
     def parse_array(response)
       activity_types = JSON.parse(response.body)
-      raise RequestError, response.code.to_i unless activity_types.is_a?(Array)
+      raise RequestError, response.status unless activity_types.is_a?(Array)
 
       activity_types
     rescue JSON::ParserError
-      raise RequestError, response.code.to_i
+      raise RequestError, response.status
     end
 
-    def url(path)
-      URI("#{BASE_URL}#{path}")
-    end
-
-    def perform(request)
-      Net::HTTP.start(request.uri.host, request.uri.port, use_ssl: true, open_timeout: TIMEOUT_SECONDS, read_timeout: TIMEOUT_SECONDS) do |http|
-        http.request(request)
-      end
+    def connection
+      @connection ||= Faraday.new(url: BASE_URL, request: { open_timeout: TIMEOUT_SECONDS, read_timeout: TIMEOUT_SECONDS })
     end
   end
 end
