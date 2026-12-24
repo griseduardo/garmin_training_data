@@ -114,10 +114,12 @@ Proof: `grep -q '^gem "ruby-vips", "~> 2.3", require: false$' Gemfile && docker 
 **C7** - The `scan_ruby` job is green on GitHub Actions for the pushed fix (SCAN-07)
 Proof: walk - after the push the user authorizes, the user opens the CI run of that commit and confirms `scan_ruby` finished with success
 
-**Walked:** 2026-12-24 - after the push of `0e16742`, run 51656371165 (job `scan_ruby` 159674640508) - user: "Está verde"
-
 ---
 
 **Run rspec**: `docker compose run --rm -e RAILS_ENV=test web bash -c "bin/rails db:prepare && bundle exec rspec --format documentation"`
 
 **Build**: `docker compose build`
+
+## Handoff
+
+**Walked:** 2026-12-24 - after the push of `0e16742`, run 51656371165 (job `scan_ruby` 159674640508) - user: "Está verde"
