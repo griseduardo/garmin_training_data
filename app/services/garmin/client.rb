@@ -13,6 +13,9 @@ module Garmin
 
     class AuthenticationError < HttpError; end
     class RequestError < HttpError; end
+    class InvalidTokenError < StandardError; end
+
+    LINE_BREAK = /[\r\n]/
 
     BASE_URL = "https://personal.connectapi.garmin.com".freeze
     TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token".freeze
@@ -36,7 +39,10 @@ module Garmin
       response = perform(Net::HTTP::Post.new(url(TOKEN_PATH), "Authorization" => "ApiKey #{@api_key}"))
       raise AuthenticationError, response.code.to_i unless response.is_a?(Net::HTTPSuccess)
 
-      response.body.strip
+      token = response.body.to_s.strip
+      raise InvalidTokenError if token.match?(LINE_BREAK)
+
+      token
     end
 
     def parse_array(response)

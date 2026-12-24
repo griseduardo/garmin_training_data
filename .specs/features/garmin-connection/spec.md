@@ -28,7 +28,7 @@ The app has no access to the Garmin Connect training data. Issue #9 asks for the
 
 | # | Must never | Criterion |
 | --- | --- | --- |
-| N1 | The value of `GARMIN_API_KEY` or of the bearer token appears in the command output, in a Rails log or in a tracked file | GARM-08 |
+| N1 | The value of `GARMIN_API_KEY` or of the bearer token appears in the command output, in a Rails log or in a tracked file | GARM-08, GARM-11, GARM-12 |
 | N2 | The key is sent to any host other than `https://personal.connectapi.garmin.com`, or over plain HTTP | GARM-01 |
 | N3 | The test suite makes a real request to Garmin | GARM-10 |
 
@@ -64,6 +64,7 @@ All nine questions were answered at once with the reply "Aceito todas", which ac
 - Q7 The agent runs the real call through compose after the last slice, never reading the key: "Aceito todas" - criteria GARM-03; check C2
 - Q8 Must never N1, N2, N3: "Aceito todas" - criteria GARM-01, GARM-08, GARM-10; N1, N2, N3
 - Q10 Requirement IDs in the RSpec example names, after slice S1 was built: "tirar os GARM-número do texto dos testes" - criteria GARM-01 to GARM-08 and GARM-10 lose their proof by ID; each is proven by a check that runs `Run rspec` and finds its example by name, as BACK-05 on backend-app (C3 to C11)
+- Q11 Verifier finding: a key or token with CR/LF inside leaks through the Net::HTTP error; recommended `GARMIN_API_KEY is invalid` for the key and `Garmin authentication failed: invalid token` for the token: "Pode corrigir assim" - criteria GARM-11, GARM-12; N1; checks C12, C13
 - Q9 Medium scope, two implicit slices, idempotency, concurrency, data lifecycle and state transitions N/A: "Aceito todas" - criteria GARM-01 to GARM-10
 
 ## User Stories
@@ -86,6 +87,8 @@ All nine questions were answered at once with the reply "Aceito todas", which ac
 8. **GARM-08** The system SHALL NOT print, log or store the value of `GARMIN_API_KEY` or of the bearer token, in success and in every failure of GARM-04 to GARM-07.
 9. **GARM-09** WHEN `docker compose run web` starts with `GARMIN_API_KEY` defined in the host environment or in `.env` THEN the `web` container SHALL receive `GARMIN_API_KEY` with the same value.
 10. **GARM-10** WHILE the RSpec suite runs the system SHALL refuse any real HTTP connection to an external host.
+11. **GARM-11** IF `GARMIN_API_KEY` contains a carriage return or a line feed THEN the system SHALL print `GARMIN_API_KEY is invalid`, exit with status 1 and send no HTTP request.
+12. **GARM-12** IF the token request answers a 2xx status with a body that, once stripped, contains a carriage return or a line feed THEN the system SHALL print `Garmin authentication failed: invalid token`, exit with status 1 and send no activity types request.
 
 **Independent Test**: With `GARMIN_API_KEY` in `.env`, `docker compose run --rm web bin/rails garmin:check_connection` prints `Garmin connection OK: <N> activity types` and exits 0; with the variable empty it prints `GARMIN_API_KEY is not set` and exits 1.
 
@@ -135,8 +138,18 @@ Proof: run rspec | reports a request that gets no response in time with the exce
 **C11** - The API key and the bearer token stay out of the output and the Rails log (GARM-08)
 Proof: run rspec | keeps the API key and the bearer token out of the output and the Rails log on rejected token
 
+**C12** - A key with a line break is refused with no request (GARM-11)
+Proof: run rspec | reports an API key with a line break as invalid and exits with status 1 without any request
+
+**C13** - A token with a line break is refused with no activity types request (GARM-12)
+Proof: run rspec | reports a token with a line break as invalid and exits with status 1 without requesting activity types
+
 ---
 
 **Run rspec**: `docker compose run --rm -e RAILS_ENV=test web bash -c "bin/rails db:prepare && bundle exec rspec --format documentation"`
 
 **Build**: `docker compose build`
+
+## Handoff
+
+**Dispatched:** 2026-12-24 - Verifier at `48825cc` (diff `81bc301..48825cc`) - returned FAIL, 1 finding

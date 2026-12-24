@@ -172,6 +172,31 @@ RSpec.describe "bin/rails garmin:check_connection" do
     end
   end
 
+  [ "test-personal\napi-key", "test-personal\rapi-key" ].each do |broken_key|
+    it "reports an API key with a line break as invalid and exits with status 1 without any request (#{broken_key.inspect})" do
+      ENV["GARMIN_API_KEY"] = broken_key
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("GARMIN_API_KEY is invalid\n")
+      expect(exit_status).to eq(1)
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+  end
+
+  [ "secret-bearer-token\r\nX-Injected: yes", "secret-bearer\ntoken" ].each do |broken_token|
+    it "reports a token with a line break as invalid and exits with status 1 without requesting activity types (#{broken_token.inspect})" do
+      stub_token(body: broken_token)
+      stub_activity_types
+
+      output, exit_status = run_check_connection
+
+      expect(output).to eq("Garmin authentication failed: invalid token\n")
+      expect(exit_status).to eq(1)
+      expect(a_request(:get, activity_types_url)).not_to have_been_made
+    end
+  end
+
   it "refuses real HTTP connections to external hosts during the suite" do
     expect { Net::HTTP.get(URI("https://personal.connectapi.garmin.com/")) }.to raise_error(WebMock::NetConnectNotAllowedError)
   end
