@@ -47,6 +47,17 @@ RSpec.describe "POST /activity_types/sync", type: :request do
     expect(stored_activity_types).to eq([ [ "cycling", nil ], [ "running", nil ], [ "trail_running", "running" ] ])
   end
 
+  it "creates a row for a key made only of spaces, which is a non-empty string" do
+    stub_token
+    stub_activity_types(body: [ { "key" => " " } ].to_json)
+
+    post "/activity_types/sync"
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq({ "synced" => 1 })
+    expect(stored_activity_types).to eq([ [ " ", nil ] ])
+  end
+
   it "updates the parent of a stored type without creating another row" do
     ActivityType.create!(key: "trail_running", parent_key: "hiking")
     ActivityType.create!(key: "cycling", parent_key: "other")

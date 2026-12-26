@@ -23,7 +23,7 @@ module Garmin
 
     def valid_element?(activity_type)
       activity_type.is_a?(Hash) &&
-        activity_type["key"].is_a?(String) && activity_type["key"].present? &&
+        activity_type["key"].is_a?(String) && !activity_type["key"].empty? &&
         (activity_type["parent"].nil? || activity_type["parent"].is_a?(String))
     end
 
