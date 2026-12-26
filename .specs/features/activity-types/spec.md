@@ -128,7 +128,7 @@ All nine questions were answered at once with the reply "Aceito todas", which ac
 Each check is one command run alone at the repository root, judged by its exit code, with Docker running.
 
 **C1** - The record endpoint stores the real Garmin list and the list endpoint returns it all (ATYP-02, ATYP-11)
-Proof: `docker compose run --rm web bash -c 'bin/rails db:prepare && bin/rails runner "s = ActionDispatch::Integration::Session.new(Rails.application); s.host! %(localhost); s.post(%(/activity_types/sync)); synced = JSON.parse(s.response.body)[%(synced)]; s.get(%(/activity_types)); exit(synced.to_i.positive? && JSON.parse(s.response.body).size == synced ? 0 : 1)"'`
+Proof: `docker compose run --rm web bash -c 'bin/rails db:prepare && bin/rails runner "app = Rack::MockRequest.new(Rails.application); synced = JSON.parse(app.post(%(/activity_types/sync), %(HTTP_HOST) => %(localhost)).body)[%(synced)]; listed = JSON.parse(app.get(%(/activity_types), %(HTTP_HOST) => %(localhost)).body); exit(synced.to_i.positive? && listed.size == synced ? 0 : 1)"'`
 
 **C2** - The table has the columns and the unique index on `key` (ATYP-01)
 Proof: run rspec | has an activity_types table with key, parent_key, timestamps and a unique index on key
