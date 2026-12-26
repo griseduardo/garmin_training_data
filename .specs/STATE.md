@@ -11,5 +11,5 @@
 
 ## Handoff
 
-**Feature**: garmin-authentication - slices S1 to S3 committed (`e5c65c7`, `52fd1ea`, `f3a656f`); `check_proofs.py` 28 pass at `f3a656f`.
-**Dispatched:** 2026-12-24 - Verifier at `f3a656f` (diff `5182d81..f3a656f`) - returned PASS, no finding
+**Feature**: activity-types - slices S1 to S3 committed (`74f45a1`, `cb14829`, `3f498ff`), C1 proof fixed in `5ecdf42`; `check_proofs.py` 30 pass at `5ecdf42`.
+**Dispatched:** 2026-12-26 - Verifier at `5ecdf42` (diff `d175472..5ecdf42`) - returned FAIL, 1 finding, closed by `cb2b4b8`; `check_proofs.py` 30 pass at `cb2b4b8`
