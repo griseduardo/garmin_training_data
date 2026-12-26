@@ -1,0 +1,37 @@
+require "rails_helper"
+
+RSpec.describe "GET /activity_types", type: :request do
+  it "lists the stored activity types ordered by key" do
+    ActivityType.create!(key: "trail_running", parent_key: "running")
+    ActivityType.create!(key: "running")
+    ActivityType.create!(key: "bikeToRunTransition_v2", parent_key: "other")
+
+    get "/activity_types"
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq(
+      [
+        { "key" => "bikeToRunTransition_v2", "parent_key" => "other" },
+        { "key" => "running", "parent_key" => nil },
+        { "key" => "trail_running", "parent_key" => "running" }
+      ]
+    )
+  end
+
+  it "lists an empty array when no activity type is stored" do
+    get "/activity_types"
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq([])
+  end
+
+  it "lists the activity types without any HTTP request" do
+    ActivityType.create!(key: "running")
+
+    get "/activity_types"
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq([ { "key" => "running", "parent_key" => nil } ])
+    expect(a_request(:any, /.*/)).not_to have_been_made
+  end
+end

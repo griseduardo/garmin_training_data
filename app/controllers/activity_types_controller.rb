@@ -7,6 +7,10 @@ class ActivityTypesController < ApplicationController
     render json: { error: "Garmin activity types response is invalid" }, status: :bad_gateway
   end
 
+  def index
+    render json: ActivityType.order(:key).select(:key, :parent_key).map { |activity_type| activity_type.slice(:key, :parent_key) }
+  end
+
   def sync
     api_key = ENV["GARMIN_API_KEY"]
     api_key_problem = Garmin::FailureMessage.for_api_key(api_key)
