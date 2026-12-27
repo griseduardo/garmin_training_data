@@ -11,5 +11,5 @@
 
 ## Handoff
 
-**Feature**: activity-types - slices S1 to S3 committed (`74f45a1`, `cb14829`, `3f498ff`), C1 proof fixed in `5ecdf42`; `check_proofs.py` 30 pass at `5ecdf42`.
-**Dispatched:** 2026-12-26 - Verifier at `5ecdf42` (diff `d175472..5ecdf42`) - returned FAIL, 1 finding, closed by `cb2b4b8`; `check_proofs.py` 30 pass at `cb2b4b8`
+**Feature**: activities - slices S1 to S3 committed (`20c5bf9`, `ebd0486`, `9e716ed`); `check_proofs.py` 30 pass at `9e716ed`.
+**Dispatched:** 2026-12-27 - Verifier at `9e716ed` (diff `69768eb..9e716ed`) - returned PASS, no finding
