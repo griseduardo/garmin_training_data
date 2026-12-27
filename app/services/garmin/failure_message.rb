@@ -10,7 +10,7 @@ module Garmin
 
     def self.for(error)
       case error
-      when Client::RequestError then "Garmin activity types request failed: HTTP #{error.status}"
+      when Client::RequestError then "Garmin #{error.resource} request failed: HTTP #{error.status}"
       when Client::InvalidTokenError then "Garmin authentication failed: invalid token"
       when Client::AuthenticationError then "Garmin authentication failed: HTTP #{error.status}"
       when Faraday::Error then "Garmin request failed: #{error.class.name}"

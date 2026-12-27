@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Activity do
-  it "ACTV-01 has an activities table with the Garmin fields, timestamps and a unique index on activity_id" do
+  it "has an activities table with the Garmin fields, timestamps and a unique index on activity_id" do
     columns = Activity.columns_hash
     activity_id_index = Activity.connection.indexes(:activities).find { |index| index.columns == [ "activity_id" ] }
     float_columns = %w[distance duration elevation_gain elevation_loss average_speed max_speed calories average_hr max_hr]
@@ -19,7 +19,7 @@ RSpec.describe Activity do
     expect(activity_id_index&.unique).to be(true)
   end
 
-  it "ACTV-05 refuses a second row with the same activity_id" do
+  it "refuses a second row with the same activity_id" do
     Activity.create!(activity_id: 21_000_000_001)
 
     expect { Activity.create!(activity_id: 21_000_000_001, activity_name: "Other") }.to raise_error(ActiveRecord::RecordNotUnique)

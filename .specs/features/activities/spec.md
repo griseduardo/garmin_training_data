@@ -67,6 +67,7 @@ The reply to Q1-Q9 was "aceitar de forma geral, menos Q3 e Q4", with Q3 and Q4 a
 - Q3 Store the activity's own type: "registrar no banco: \"activityType\": { \"typeId\": 1, \"typeKey\": \"running\", \"parentTypeId\": 17 }" - criteria ACTV-01, ACTV-03, ACTV-11
 - Q4 An activity already stored: "antigos atualizar se houve mudança, novos criar" - criteria ACTV-03, ACTV-04, ACTV-14; N3
 - Q10 Add `updated` to the response, asked with the spec as "Aprova a spec com a contagem updated na resposta?": "Aprovo a spec" - criteria ACTV-03, ACTV-14
+- Q11 Requirement IDs in the test names, asked after slice S3: "antes remover os ACTV-número dos textos dos testes, depois fazer o commit com a mesma mensagem" - criteria ACTV-01 to ACTV-14, each proven by its test name through checks C2 to C15; Q9 otherwise stands
 - Q5 `POST /activities/sync`, 200 `{"found", "created"}`: "aceitar de forma geral" - criteria ACTV-03
 - Q6 400 for a missing `activityType`, 422 for Garmin's 400, 500 for the key, 502 for other Garmin failures, nothing written: "aceitar de forma geral" - criteria ACTV-07, ACTV-08, ACTV-09, ACTV-10; N2
 - Q7 An invalid element answers 502 and writes nothing: "aceitar de forma geral" - criteria ACTV-11; N2
@@ -115,6 +116,48 @@ Run alone at the repository root, judged by its exit code, with Docker running.
 
 **C1** - The record endpoint stores the real Garmin activities of a type and a repeated call creates none (ACTV-02, ACTV-03, ACTV-04)
 Proof: `docker compose run --rm web bash -c 'bin/rails db:prepare && bin/rails runner "app = Rack::MockRequest.new(Rails.application); call = -> { JSON.parse(app.post(%(/activities/sync?activityType=walking), %(HTTP_HOST) => %(localhost)).body) }; first = call.call; second = call.call; stored = Activity.where(type_key: %(walking)).count; exit(first[%(found)].to_i.positive? && second[%(created)] == 0 && stored >= first[%(found)] ? 0 : 1)"'`
+
+**C2** - The table has the Garmin fields and the unique index on `activity_id` (ACTV-01)
+Proof: run rspec | has an activities table with the Garmin fields, timestamps and a unique index on activity_id
+
+**C3** - The record call requests every page of the filters (ACTV-02)
+Proof: run rspec | requests pages of 100 from start 0 until a page holds fewer than 100 activities
+
+**C4** - A new activity is stored with its Garmin fields and the counts are answered (ACTV-03)
+Proof: run rspec | creates a row per new activity with its Garmin fields and answers the counts
+
+**C5** - A stored activity whose values changed is updated without another row (ACTV-04)
+Proof: run rspec | updates every column of a stored activity whose Garmin values changed without creating another row
+
+**C6** - The database refuses a repeated `activity_id` (ACTV-05)
+Proof: run rspec | refuses a second row with the same activity_id
+
+**C7** - An activity on two pages is recorded once (ACTV-06)
+Proof: run rspec | records once, with its first values, an activity that two pages hold
+
+**C8** - A missing `activityType` answers 400 with no request (ACTV-07)
+Proof: run rspec | answers 400 for a missing activityType without any request
+
+**C9** - A missing or broken API key answers 500 with no request (ACTV-08)
+Proof: run rspec | answers 500 for a missing or broken API key without any request
+
+**C10** - Garmin's 400 answers 422 and writes nothing (ACTV-09)
+Proof: run rspec | answers 422 when Garmin rejects the filters on a later page and writes nothing
+
+**C11** - A Garmin failure answers 502 with its message and writes nothing (ACTV-10)
+Proof: run rspec | answers 502 with the Garmin failure message and records no activity
+
+**C12** - An invalid activity answers 502 and writes nothing (ACTV-11)
+Proof: run rspec | answers 502 for an invalid activity on a later page and writes nothing
+
+**C13** - The key and the token stay out of the responses and the Rails log (ACTV-12)
+Proof: run rspec | keeps the API key and the bearer token out of the activities response and the Rails log
+
+**C14** - The suite refuses real HTTP connections (ACTV-13)
+Proof: run rspec | refuses real HTTP connections to external hosts while recording activities
+
+**C15** - An unchanged stored activity is left untouched (ACTV-14)
+Proof: run rspec | leaves an unchanged stored activity untouched and does not count it as updated
 
 ---
 

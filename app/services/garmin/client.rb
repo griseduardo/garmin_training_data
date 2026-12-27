@@ -10,8 +10,17 @@ module Garmin
     end
 
     class AuthenticationError < HttpError; end
-    class RequestError < HttpError; end
     class InvalidTokenError < StandardError; end
+    class RejectedFilterError < StandardError; end
+
+    class RequestError < HttpError
+      attr_reader :resource
+
+      def initialize(status, resource)
+        @resource = resource
+        super(status)
+      end
+    end
 
     LINE_BREAK = /[\r\n]/
 
@@ -21,23 +30,21 @@ module Garmin
     ACTIVITIES_PATH = "/activitylist-service/activities/search/activities".freeze
     TIMEOUT_SECONDS = 30
     UNAUTHORIZED = 401
+    BAD_REQUEST = 400
 
     def initialize(api_key:)
       @api_key = api_key
     end
 
     def activity_types
-      response = authorized_get(ACTIVITY_TYPES_PATH)
-      raise RequestError, response.status unless response.status == 200
-
-      parse_array(response)
+      parse_array(authorized_get(ACTIVITY_TYPES_PATH), "activity types")
     end
 
     def activities(filters, start:, limit:)
       response = authorized_get("#{ACTIVITIES_PATH}?#{filters.merge(start: start, limit: limit).to_query}")
-      raise RequestError, response.status unless response.status == 200
+      raise RejectedFilterError if response.status == BAD_REQUEST
 
-      parse_array(response)
+      parse_array(response, "activities")
     end
 
     private
@@ -86,13 +93,15 @@ module Garmin
       "garmin/access_token/#{Digest::SHA256.hexdigest(@api_key)}"
     end
 
-    def parse_array(response)
-      activity_types = JSON.parse(response.body)
-      raise RequestError, response.status unless activity_types.is_a?(Array)
+    def parse_array(response, resource)
+      raise RequestError.new(response.status, resource) unless response.status == 200
 
-      activity_types
+      elements = JSON.parse(response.body)
+      raise RequestError.new(response.status, resource) unless elements.is_a?(Array)
+
+      elements
     rescue JSON::ParserError
-      raise RequestError, response.status
+      raise RequestError.new(response.status, resource)
     end
 
     def connection

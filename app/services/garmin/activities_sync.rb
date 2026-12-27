@@ -1,6 +1,11 @@
 module Garmin
   class ActivitiesSync
+    class InvalidResponseError < StandardError; end
+
     PAGE_SIZE = 100
+    START_TIME_PATTERN = /\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/
+    NUMBER_FIELDS = %w[distance duration elevationGain elevationLoss averageSpeed maxSpeed calories averageHR maxHR].freeze
+    TEXT_FIELDS = %w[activityName description].freeze
     START_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
     def initialize(client:, activity_type:, activity_sub_type:)
@@ -25,9 +30,34 @@ module Garmin
       activities = []
       loop do
         page = @client.activities(@filters, start: activities.size, limit: PAGE_SIZE)
+        raise InvalidResponseError unless page.all? { |activity| valid_activity?(activity) }
+
         activities.concat(page)
         return activities if page.size < PAGE_SIZE
       end
+    end
+
+    def valid_activity?(activity)
+      activity.is_a?(Hash) &&
+        activity["activityId"].is_a?(Integer) &&
+        valid_start_time?(activity["startTimeLocal"]) &&
+        NUMBER_FIELDS.all? { |field| activity[field].nil? || activity[field].is_a?(Numeric) } &&
+        TEXT_FIELDS.all? { |field| activity[field].nil? || activity[field].is_a?(String) } &&
+        [ nil, true, false ].include?(activity["isPR"]) &&
+        valid_activity_type?(activity["activityType"])
+    end
+
+    def valid_start_time?(start_time)
+      start_time.is_a?(String) && start_time.match?(START_TIME_PATTERN) && DateTime.strptime(start_time, START_TIME_FORMAT)
+    rescue Date::Error
+      false
+    end
+
+    def valid_activity_type?(activity_type)
+      activity_type.is_a?(Hash) &&
+        activity_type["typeId"].is_a?(Integer) &&
+        activity_type["typeKey"].is_a?(String) && !activity_type["typeKey"].empty? &&
+        activity_type["parentTypeId"].is_a?(Integer)
     end
 
     def stored_rows_for(rows)
