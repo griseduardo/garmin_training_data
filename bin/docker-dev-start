@@ -1,0 +1,7 @@
+#!/bin/bash -e
+
+cd "$(dirname "$0")/.."
+
+bin/rails db:prepare
+bin/rails garmin:first_start_sync || true
+exec bin/rails server -b 0.0.0.0
