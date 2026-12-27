@@ -11,5 +11,5 @@
 
 ## Handoff
 
-**Feature**: activities - slices S1 to S3 committed (`20c5bf9`, `ebd0486`, `9e716ed`); `check_proofs.py` 30 pass at `9e716ed`.
-**Dispatched:** 2026-12-27 - Verifier at `9e716ed` (diff `69768eb..9e716ed`) - returned PASS, no finding
+**Feature**: startup-sync - slices S1 to S3 committed (`d823fce`, `fd05748`, `dbda46a`); `check_proofs.py` 32 pass at `dbda46a`.
+**Dispatched:** 2026-12-27 - Verifier at `dbda46a` (diff `a80456c..dbda46a`) - returned PASS, no finding

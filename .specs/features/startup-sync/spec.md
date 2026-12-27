@@ -143,21 +143,50 @@ Run alone at the repository root, judged by its exit code, with Docker running.
 **C1** - The task records the real Garmin types and every real activity, each linked to its type (SYNC-08, SYNC-09)
 Proof: `docker compose run --rm web bash -c 'bin/rails db:prepare && bin/rails garmin:sync && bin/rails runner "exit(Activity.count.positive? && Activity.joins(%(JOIN activity_types ON activity_types.id = activities.activity_type_id)).where(%(activity_types.key = activities.type_key)).count == Activity.count ? 0 : 1)"'`
 
-**C2** - (SYNC-01) Proof: run rspec | has an activity_type_id column with a foreign key to activity_types
-**C5** - (SYNC-04) Proof: run rspec | links each created and updated activity to the activity type of its type key
-**C6** - (SYNC-05) Proof: run rspec | answers 422 for an activity whose type is not recorded and writes nothing
-**C7** - (SYNC-06) Proof: run rspec | refuses an activity without a recorded activity type
-**C8** - (SYNC-07) Proof: run rspec | answers 400 for a missing activityType without any request
-**C9** - (SYNC-08) Proof: run rspec | records the activity types and prints how many were synced
-**C10** - (SYNC-09) Proof: run rspec | records every activity without filters and prints the counts
-**C11** - (SYNC-10) Proof: run rspec | prints the API key problem without any request and exits 1
-**C12** - (SYNC-11) Proof: run rspec | prints the activity types failure, writes nothing and exits 1
-**C13** - (SYNC-12) Proof: run rspec | keeps the activity types when the activities fail and exits 1
-**C14** - (SYNC-13) Proof: run rspec | runs the Garmin sync when no activity type is stored
-**C15** - (SYNC-14) Proof: run rspec | skips the Garmin sync when activity types are stored
-**C16** - (SYNC-15) Proof: run rspec | starts the server whatever the sync exit status
-**C17** - (SYNC-16) Proof: run rspec | keeps the API key and the bearer token out of the sync output and the Rails log
-**C18** - (SYNC-17) Proof: run rspec | refuses real HTTP connections to external hosts while syncing
+**C2** - The column links each activity to activity_types (SYNC-01)
+Proof: run rspec | has an activity_type_id column with a foreign key to activity_types
+
+**C5** - Created and updated activities point to their type (SYNC-04)
+Proof: run rspec | links each created and updated activity to the activity type of its type key
+
+**C6** - An activity of an unrecorded type answers 422 and writes nothing (SYNC-05)
+Proof: run rspec | answers 422 for an activity whose type is not recorded and writes nothing
+
+**C7** - The database refuses an activity without a recorded type (SYNC-06)
+Proof: run rspec | refuses an activity without a recorded activity type
+
+**C8** - A missing activityType still answers 400 with no request (SYNC-07)
+Proof: run rspec | answers 400 for a missing activityType without any request
+
+**C9** - The task records the activity types and prints the count (SYNC-08)
+Proof: run rspec | records the activity types and prints how many were synced
+
+**C10** - The task records every activity without filters and prints the counts (SYNC-09)
+Proof: run rspec | records every activity without filters and prints the counts
+
+**C11** - A missing or broken API key prints its problem with no request (SYNC-10)
+Proof: run rspec | prints the API key problem without any request and exits 1
+
+**C12** - An activity types failure prints its message and writes nothing (SYNC-11)
+Proof: run rspec | prints the activity types failure, writes nothing and exits 1
+
+**C13** - An activities failure keeps the recorded types (SYNC-12)
+Proof: run rspec | keeps the activity types when the activities fail and exits 1
+
+**C14** - The first start runs the sync on an empty database (SYNC-13)
+Proof: run rspec | runs the Garmin sync when no activity type is stored
+
+**C15** - A later start skips the sync (SYNC-14)
+Proof: run rspec | skips the Garmin sync when activity types are stored
+
+**C16** - The server starts whatever the sync exit status (SYNC-15)
+Proof: run rspec | starts the server whatever the sync exit status
+
+**C17** - The key and the token stay out of the output and the log (SYNC-16)
+Proof: run rspec | keeps the API key and the bearer token out of the sync output and the Rails log
+
+**C18** - The suite refuses real HTTP connections (SYNC-17)
+Proof: run rspec | refuses real HTTP connections to external hosts while syncing
 
 ---
 
