@@ -5,6 +5,9 @@ RSpec.describe "POST /activities/sync", type: :request do
   let(:access_token) { jwt }
   let(:token_url) { "https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token" }
   let(:activities_url) { "https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities" }
+  let!(:running_type) { ActivityType.create!(key: "running") }
+  let!(:strength_type) { ActivityType.create!(key: "strength_training", parent_key: "fitness_equipment") }
+  let(:cycling_type_reference) { { "typeId" => 2, "typeKey" => "cycling", "parentTypeId" => 17 } }
   let(:morning_run) do
     {
       "activityId" => 21_000_000_001,
@@ -45,7 +48,7 @@ RSpec.describe "POST /activities/sync", type: :request do
       "start_time_local" => "2026-08-31 07:01:18", "distance" => 10_012.5, "duration" => 3000.25,
       "elevation_gain" => 45.0, "elevation_loss" => 44.0, "average_speed" => 3.337, "max_speed" => 4.1,
       "calories" => 650.0, "average_hr" => 148.0, "max_hr" => 171.0, "is_pr" => true,
-      "type_id" => 1, "type_key" => "running", "parent_type_id" => 17
+      "type_id" => 1, "type_key" => "running", "parent_type_id" => 17, "activity_type_id" => running_type.id
     }
   end
   let(:strength_session_row) do
@@ -54,7 +57,7 @@ RSpec.describe "POST /activities/sync", type: :request do
       "start_time_local" => "2026-09-01 18:30:00", "distance" => 0.0, "duration" => 2400.5,
       "elevation_gain" => nil, "elevation_loss" => nil, "average_speed" => 0.0, "max_speed" => nil,
       "calories" => 210.0, "average_hr" => 101.0, "max_hr" => 140.0, "is_pr" => false,
-      "type_id" => 13, "type_key" => "strength_training", "parent_type_id" => 29
+      "type_id" => 13, "type_key" => "strength_training", "parent_type_id" => 29, "activity_type_id" => strength_type.id
     }
   end
 
@@ -127,6 +130,19 @@ RSpec.describe "POST /activities/sync", type: :request do
     expect(response.parsed_body).to eq({ "found" => 2, "created" => 1, "updated" => 0 })
     expect(stored.reload.attributes).to eq(stored.attributes)
     expect(stored_activities).to eq([ morning_run_row, strength_session_row ])
+  end
+
+  it "links each created and updated activity to the activity type of its type key" do
+    stored = Activity.create!(morning_run_row.merge("type_id" => 13, "type_key" => "strength_training", "parent_type_id" => 29, "activity_type_id" => strength_type.id))
+    stub_token
+    stub_activities([ morning_run, strength_session ])
+
+    post "/activities/sync", params: { activityType: "running" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq({ "found" => 2, "created" => 1, "updated" => 1 })
+    expect(stored.reload.activity_type_id).to eq(running_type.id)
+    expect(Activity.find_by(activity_id: strength_session["activityId"]).activity_type_id).to eq(strength_type.id)
   end
 
   def activities_page(first_id, size)
@@ -238,6 +254,18 @@ RSpec.describe "POST /activities/sync", type: :request do
       expect_table_unchanged
     end
 
+    it "answers 422 for an activity whose type is not recorded and writes nothing" do
+      stub_token
+      stub_activities(activities_page(30_000_000_000, 100))
+      stub_activities([ strength_session, morning_run.merge("activityId" => 30_000_000_100, "activityType" => cycling_type_reference) ], start: 100)
+
+      post "/activities/sync", params: { activityType: "running" }
+
+      expect(response).to have_http_status(422)
+      expect(response.parsed_body).to eq({ "error" => "Activity type cycling is not recorded" })
+      expect_table_unchanged
+    end
+
     {
       "rejected token request" => [ -> { stub_token(status: 401, body: "Unauthorized") }, "Garmin authentication failed: HTTP 401" ],
       "invalid token" => [ -> { stub_token(body: "not-a-jwt") }, "Garmin authentication failed: invalid token" ],
@@ -297,6 +325,7 @@ RSpec.describe "POST /activities/sync", type: :request do
     "rejected filters" => -> { stub_token; stub_activities([], status: 400, body: access_token) },
     "failed search" => -> { stub_token; stub_activities([], status: 403, body: access_token) },
     "invalid activity" => -> { stub_token; stub_activities([ morning_run.merge("activityName" => 1, "description" => access_token, "activityId" => api_key) ]) },
+    "unrecorded activity type" => -> { stub_token; stub_activities([ morning_run.merge("activityType" => cycling_type_reference) ]) },
     "timeout" => -> { stub_token; stub_request(:get, /search/).to_timeout }
   }.each do |scenario, stub_scenario|
     it "keeps the API key and the bearer token out of the activities response and the Rails log on #{scenario}" do

@@ -1,6 +1,7 @@
 module Garmin
   class ActivitiesSync
     class InvalidResponseError < StandardError; end
+    class UnrecordedActivityTypeError < StandardError; end
 
     PAGE_SIZE = 100
     START_TIME_PATTERN = /\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/
@@ -14,7 +15,9 @@ module Garmin
     end
 
     def call
-      rows = all_activities.uniq { |activity| activity["activityId"] }.map { |activity| row_for(activity) }
+      activities = all_activities.uniq { |activity| activity["activityId"] }
+      activity_type_ids = recorded_activity_type_ids(activities)
+      rows = activities.map { |activity| row_for(activity).merge(activity_type_id: activity_type_ids[activity.dig("activityType", "typeKey")]) }
       stored = stored_rows_for(rows)
       Activity.upsert_all(rows, unique_by: :activity_id) if rows.any?
       {
@@ -58,6 +61,15 @@ module Garmin
         activity_type["typeId"].is_a?(Integer) &&
         activity_type["typeKey"].is_a?(String) && !activity_type["typeKey"].empty? &&
         activity_type["parentTypeId"].is_a?(Integer)
+    end
+
+    def recorded_activity_type_ids(activities)
+      type_keys = activities.map { |activity| activity.dig("activityType", "typeKey") }.uniq
+      activity_type_ids = ActivityType.where(key: type_keys).pluck(:key, :id).to_h
+      unrecorded_key = type_keys.find { |type_key| !activity_type_ids.key?(type_key) }
+      raise UnrecordedActivityTypeError, "Activity type #{unrecorded_key} is not recorded" if unrecorded_key
+
+      activity_type_ids
     end
 
     def stored_rows_for(rows)

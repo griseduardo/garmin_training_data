@@ -7,6 +7,10 @@ class ActivitiesController < ApplicationController
     render json: { error: "Garmin rejected the activity type or subtype" }, status: :unprocessable_content
   end
 
+  rescue_from Garmin::ActivitiesSync::UnrecordedActivityTypeError do |error|
+    render json: { error: error.message }, status: :unprocessable_content
+  end
+
   rescue_from Garmin::ActivitiesSync::InvalidResponseError do
     render json: { error: "Garmin activities response is invalid" }, status: :bad_gateway
   end
