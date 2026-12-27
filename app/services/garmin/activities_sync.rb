@@ -9,8 +9,7 @@ module Garmin
     end
 
     def call
-      activities = @client.activities(@filters, start: 0, limit: PAGE_SIZE)
-      rows = activities.map { |activity| row_for(activity) }
+      rows = all_activities.uniq { |activity| activity["activityId"] }.map { |activity| row_for(activity) }
       stored = stored_rows_for(rows)
       Activity.upsert_all(rows, unique_by: :activity_id) if rows.any?
       {
@@ -21,6 +20,15 @@ module Garmin
     end
 
     private
+
+    def all_activities
+      activities = []
+      loop do
+        page = @client.activities(@filters, start: activities.size, limit: PAGE_SIZE)
+        activities.concat(page)
+        return activities if page.size < PAGE_SIZE
+      end
+    end
 
     def stored_rows_for(rows)
       Activity.where(activity_id: rows.pluck(:activity_id)).to_h do |activity|

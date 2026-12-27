@@ -129,6 +129,55 @@ RSpec.describe "POST /activities/sync", type: :request do
     expect(stored_activities).to eq([ morning_run_row, strength_session_row ])
   end
 
+  def activities_page(first_id, size)
+    Array.new(size) { |index| morning_run.merge("activityId" => first_id + index) }
+  end
+
+  it "ACTV-02 requests pages of 100 from start 0 until a page holds fewer than 100 activities" do
+    stub_token
+    first_page = stub_activities(activities_page(30_000_000_000, 100), query: { "activitySubType" => "trail_running" })
+    second_page = stub_activities(activities_page(30_000_000_100, 100), query: { "activitySubType" => "trail_running" }, start: 100)
+    last_page = stub_activities(activities_page(30_000_000_200, 2), query: { "activitySubType" => "trail_running" }, start: 200)
+
+    post "/activities/sync", params: { activityType: "running", activitySubType: "trail_running" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq({ "found" => 202, "created" => 202, "updated" => 0 })
+    expect(Activity.order(:activity_id).pluck(:activity_id)).to eq((30_000_000_000...30_000_000_202).to_a)
+    expect(first_page).to have_been_requested.once
+    expect(second_page).to have_been_requested.once
+    expect(last_page).to have_been_requested.once
+    expect(a_request(:get, /search/)).to have_been_made.times(3)
+  end
+
+  it "ACTV-02 omits activitySubType when it is not given and stops after an empty page" do
+    stub_token
+    first_page = stub_activities(activities_page(30_000_000_000, 100))
+    empty_page = stub_activities([], start: 100)
+
+    post "/activities/sync", params: { activityType: "running" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq({ "found" => 100, "created" => 100, "updated" => 0 })
+    expect(first_page).to have_been_requested.once
+    expect(empty_page).to have_been_requested.once
+    expect(a_request(:get, /search/)).to have_been_made.times(2)
+  end
+
+  it "ACTV-06 records once, with its first values, an activity that two pages hold" do
+    shifted_run = morning_run.merge("activityId" => 30_000_000_099, "activityName" => "Renamed later")
+    stub_token
+    stub_activities(activities_page(30_000_000_000, 100))
+    stub_activities([ shifted_run, strength_session ], start: 100)
+
+    post "/activities/sync", params: { activityType: "running" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq({ "found" => 101, "created" => 101, "updated" => 0 })
+    expect(Activity.where(activity_id: 30_000_000_099).pluck(:activity_name)).to eq([ "Morning Run" ])
+    expect(Activity.count).to eq(101)
+  end
+
   it "ACTV-13 refuses real HTTP connections to external hosts during the suite" do
     expect { Faraday.get("https://personal.connectapi.garmin.com/") }.to raise_error(WebMock::NetConnectNotAllowedError)
   end
