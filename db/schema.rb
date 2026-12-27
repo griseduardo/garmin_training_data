@@ -10,9 +10,32 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "activities", force: :cascade do |t|
+    t.bigint "activity_id", null: false
+    t.string "activity_name"
+    t.text "description"
+    t.datetime "start_time_local"
+    t.float "distance"
+    t.float "duration"
+    t.float "elevation_gain"
+    t.float "elevation_loss"
+    t.float "average_speed"
+    t.float "max_speed"
+    t.float "calories"
+    t.float "average_hr"
+    t.float "max_hr"
+    t.boolean "is_pr"
+    t.integer "type_id"
+    t.string "type_key"
+    t.integer "parent_type_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["activity_id"], name: "index_activities_on_activity_id", unique: true
+  end
 
   create_table "activity_types", force: :cascade do |t|
     t.string "key", null: false

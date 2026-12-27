@@ -7,6 +7,7 @@ Rails.application.routes.draw do
 
   get "activity_types" => "activity_types#index", as: :activity_types
   post "activity_types/sync" => "activity_types#sync", as: :sync_activity_types
+  post "activities/sync" => "activities#sync", as: :sync_activities
 
   # Defines the root path route ("/")
   # root "posts#index"

@@ -18,6 +18,7 @@ module Garmin
     BASE_URL = "https://personal.connectapi.garmin.com".freeze
     TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token".freeze
     ACTIVITY_TYPES_PATH = "/activity-service/activity/activityTypes/simple".freeze
+    ACTIVITIES_PATH = "/activitylist-service/activities/search/activities".freeze
     TIMEOUT_SECONDS = 30
     UNAUTHORIZED = 401
 
@@ -27,6 +28,13 @@ module Garmin
 
     def activity_types
       response = authorized_get(ACTIVITY_TYPES_PATH)
+      raise RequestError, response.status unless response.status == 200
+
+      parse_array(response)
+    end
+
+    def activities(filters, start:, limit:)
+      response = authorized_get("#{ACTIVITIES_PATH}?#{filters.merge(start: start, limit: limit).to_query}")
       raise RequestError, response.status unless response.status == 200
 
       parse_array(response)
