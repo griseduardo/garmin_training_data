@@ -13,9 +13,9 @@ RSpec.describe ActivityType do
   end
 
   it "refuses a second row with the same key" do
-    ActivityType.create!(key: "running")
+    create(:activity_type, key: "running")
 
-    expect { ActivityType.create!(key: "running", parent_key: "other") }.to raise_error(ActiveRecord::RecordNotUnique)
+    expect { create(:activity_type, key: "running", parent_key: "other") }.to raise_error(ActiveRecord::RecordNotUnique)
     expect(ActivityType.where(key: "running").count).to eq(1)
   end
 end

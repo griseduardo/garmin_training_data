@@ -5,8 +5,8 @@ RSpec.describe "POST /activities/sync", type: :request do
   let(:access_token) { jwt }
   let(:token_url) { "https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token" }
   let(:activities_url) { "https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities" }
-  let!(:running_type) { ActivityType.create!(key: "running") }
-  let!(:strength_type) { ActivityType.create!(key: "strength_training", parent_key: "fitness_equipment") }
+  let!(:running_type) { create(:activity_type, key: "running") }
+  let!(:strength_type) { create(:activity_type, key: "strength_training", parent_key: "fitness_equipment") }
   let(:cycling_type_reference) { { "typeId" => 2, "typeKey" => "cycling", "parentTypeId" => 17 } }
   let(:morning_run) do
     {
@@ -106,7 +106,7 @@ RSpec.describe "POST /activities/sync", type: :request do
   end
 
   it "updates every column of a stored activity whose Garmin values changed without creating another row" do
-    stored = Activity.create!(morning_run_row.merge("activity_name" => "Run", "description" => "old", "updated_at" => 2.days.ago))
+    stored = create(:activity, morning_run_row.merge("activity_name" => "Run", "description" => "old", "updated_at" => 2.days.ago))
     renamed_run = morning_run.except("description", "maxSpeed")
     stub_token
     stub_activities([ renamed_run ])
@@ -120,7 +120,7 @@ RSpec.describe "POST /activities/sync", type: :request do
   end
 
   it "leaves an unchanged stored activity untouched and does not count it as updated" do
-    stored = Activity.create!(strength_session_row.merge("updated_at" => 2.days.ago))
+    stored = create(:activity, strength_session_row.merge("updated_at" => 2.days.ago))
     stub_token
     stub_activities([ strength_session, morning_run ])
 
@@ -133,7 +133,7 @@ RSpec.describe "POST /activities/sync", type: :request do
   end
 
   it "links each created and updated activity to the activity type of its type key" do
-    stored = Activity.create!(morning_run_row.merge("type_id" => 13, "type_key" => "strength_training", "parent_type_id" => 29, "activity_type_id" => strength_type.id))
+    stored = create(:activity, morning_run_row.merge("type_id" => 13, "type_key" => "strength_training", "parent_type_id" => 29, "activity_type_id" => strength_type.id))
     stub_token
     stub_activities([ morning_run, strength_session ])
 
@@ -205,7 +205,7 @@ RSpec.describe "POST /activities/sync", type: :request do
   end
 
   context "when the table already holds an activity" do
-    let!(:stored) { Activity.create!(morning_run_row.merge("activity_name" => "Stored name")) }
+    let!(:stored) { create(:activity, morning_run_row.merge("activity_name" => "Stored name")) }
 
     def expect_table_unchanged
       expect(Activity.all.map(&:attributes)).to eq([ stored.reload.attributes ])

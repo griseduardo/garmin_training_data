@@ -1,11 +1,12 @@
 require "rails_helper"
 
 RSpec.describe "GET /activities", type: :request do
-  let!(:running_type) { ActivityType.create!(key: "running") }
-  let!(:strength_type) { ActivityType.create!(key: "strength_training", parent_key: "fitness_equipment") }
+  let!(:running_type) { create(:activity_type, key: "running") }
+  let!(:strength_type) { create(:activity_type, key: "strength_training", parent_key: "fitness_equipment") }
 
   def store_activity(activity_id:, start_time_local:, activity_type: running_type, **attributes)
-    Activity.create!(
+    create(
+      :activity,
       activity_id: activity_id,
       start_time_local: Time.find_zone("UTC").parse(start_time_local),
       activity_type_id: activity_type.id,
@@ -83,7 +84,7 @@ RSpec.describe "GET /activities", type: :request do
   end
 
   it "lists only the activities of the given activity type" do
-    trail_running_type = ActivityType.create!(key: "trail_running", parent_key: "running")
+    trail_running_type = create(:activity_type, key: "trail_running", parent_key: "running")
     store_activity(activity_id: 23_000_000_001, start_time_local: "2026-08-31 07:01:18")
     store_activity(activity_id: 23_000_000_002, start_time_local: "2026-09-01 18:30:00", activity_type: strength_type)
     store_activity(activity_id: 23_000_000_003, start_time_local: "2026-09-05 06:45:00")

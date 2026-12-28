@@ -71,7 +71,7 @@ RSpec.describe "first start of the web service" do
   end
 
   it "skips the Garmin sync when activity types are stored" do
-    ActivityType.create!(key: "walking")
+    create(:activity_type, key: "walking")
     stub_garmin
 
     output, exit_status = run_first_start_sync

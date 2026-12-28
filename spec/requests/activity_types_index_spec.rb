@@ -2,9 +2,9 @@ require "rails_helper"
 
 RSpec.describe "GET /activity_types", type: :request do
   it "lists the stored activity types ordered by key" do
-    ActivityType.create!(key: "trail_running", parent_key: "running")
-    ActivityType.create!(key: "running")
-    ActivityType.create!(key: "bikeToRunTransition_v2", parent_key: "other")
+    create(:activity_type, key: "trail_running", parent_key: "running")
+    create(:activity_type, key: "running")
+    create(:activity_type, key: "bikeToRunTransition_v2", parent_key: "other")
 
     get "/activity_types"
 
@@ -19,10 +19,10 @@ RSpec.describe "GET /activity_types", type: :request do
   end
 
   it "lists every activity type when with_activities is false" do
-    running = ActivityType.create!(key: "running")
-    ActivityType.create!(key: "trail_running", parent_key: "running")
-    ActivityType.create!(key: "cycling")
-    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running.id)
+    running = create(:activity_type, key: "running")
+    create(:activity_type, key: "trail_running", parent_key: "running")
+    create(:activity_type, key: "cycling")
+    create(:activity, activity_id: 21_000_000_001, activity_type_id: running.id)
 
     get "/activity_types", params: { with_activities: "false" }
 
@@ -44,7 +44,7 @@ RSpec.describe "GET /activity_types", type: :request do
   end
 
   it "lists the activity types without any HTTP request" do
-    ActivityType.create!(key: "running")
+    create(:activity_type, key: "running")
 
     get "/activity_types"
 
@@ -54,12 +54,12 @@ RSpec.describe "GET /activity_types", type: :request do
   end
 
   it "lists only the activity types that have activities" do
-    running = ActivityType.create!(key: "running")
-    trail_running = ActivityType.create!(key: "trail_running", parent_key: "running")
-    ActivityType.create!(key: "cycling")
-    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running.id)
-    Activity.create!(activity_id: 21_000_000_002, activity_type_id: running.id)
-    Activity.create!(activity_id: 21_000_000_003, activity_type_id: trail_running.id)
+    running = create(:activity_type, key: "running")
+    trail_running = create(:activity_type, key: "trail_running", parent_key: "running")
+    create(:activity_type, key: "cycling")
+    create(:activity, activity_id: 21_000_000_001, activity_type_id: running.id)
+    create(:activity, activity_id: 21_000_000_002, activity_type_id: running.id)
+    create(:activity, activity_id: 21_000_000_003, activity_type_id: trail_running.id)
 
     get "/activity_types", params: { with_activities: "true" }
 
@@ -73,9 +73,9 @@ RSpec.describe "GET /activity_types", type: :request do
   end
 
   it "lists only the child activity type when only the child has activities" do
-    ActivityType.create!(key: "running")
-    trail_running = ActivityType.create!(key: "trail_running", parent_key: "running")
-    Activity.create!(activity_id: 21_000_000_001, activity_type_id: trail_running.id)
+    create(:activity_type, key: "running")
+    trail_running = create(:activity_type, key: "trail_running", parent_key: "running")
+    create(:activity, activity_id: 21_000_000_001, activity_type_id: trail_running.id)
 
     get "/activity_types", params: { with_activities: "true" }
 
@@ -84,9 +84,9 @@ RSpec.describe "GET /activity_types", type: :request do
   end
 
   it "lists every activity type when no activity is stored" do
-    ActivityType.create!(key: "trail_running", parent_key: "running")
-    ActivityType.create!(key: "running")
-    ActivityType.create!(key: "cycling")
+    create(:activity_type, key: "trail_running", parent_key: "running")
+    create(:activity_type, key: "running")
+    create(:activity_type, key: "cycling")
 
     get "/activity_types", params: { with_activities: "true" }
 
@@ -102,7 +102,7 @@ RSpec.describe "GET /activity_types", type: :request do
 
   [ "yes", "TRUE", "1", "" ].each do |value|
     it "answers 400 for an invalid with_activities value #{value.inspect}" do
-      ActivityType.create!(key: "running")
+      create(:activity_type, key: "running")
 
       get "/activity_types", params: { with_activities: value }
 
@@ -112,8 +112,8 @@ RSpec.describe "GET /activity_types", type: :request do
   end
 
   it "lists the activity types with activities without any HTTP request" do
-    running = ActivityType.create!(key: "running")
-    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running.id)
+    running = create(:activity_type, key: "running")
+    create(:activity, activity_id: 21_000_000_001, activity_type_id: running.id)
 
     get "/activity_types", params: { with_activities: "true" }
 

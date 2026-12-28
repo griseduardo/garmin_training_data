@@ -90,7 +90,7 @@ RSpec.describe "bin/rails garmin:sync" do
   end
 
   it "records the activity types and prints how many were synced" do
-    ActivityType.create!(key: "strength_training", parent_key: "old_parent")
+    create(:activity_type, key: "strength_training", parent_key: "old_parent")
     stub_token
     stub_activity_types
     stub_activities([])
@@ -135,9 +135,9 @@ RSpec.describe "bin/rails garmin:sync" do
   end
 
   context "when the tables already hold data" do
-    let!(:walking_type) { ActivityType.create!(key: "walking", parent_key: "old_parent") }
+    let!(:walking_type) { create(:activity_type, key: "walking", parent_key: "old_parent") }
     let!(:stored_activity) do
-      Activity.create!(activity_id: 21_000_000_009, activity_name: "Stored walk", type_key: "walking", activity_type_id: walking_type.id)
+      create(:activity, activity_id: 21_000_000_009, activity_name: "Stored walk", type_key: "walking", activity_type_id: walking_type.id)
     end
 
     def expect_activities_unchanged

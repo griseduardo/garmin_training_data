@@ -59,8 +59,8 @@ RSpec.describe "POST /activity_types/sync", type: :request do
   end
 
   it "updates the parent of a stored type without creating another row" do
-    ActivityType.create!(key: "trail_running", parent_key: "hiking")
-    ActivityType.create!(key: "cycling", parent_key: "other")
+    create(:activity_type, key: "trail_running", parent_key: "hiking")
+    create(:activity_type, key: "cycling", parent_key: "other")
     stub_token
     stub_activity_types
 
@@ -72,7 +72,7 @@ RSpec.describe "POST /activity_types/sync", type: :request do
   end
 
   it "keeps unchanged a stored type that Garmin no longer returns" do
-    legacy = ActivityType.create!(key: "legacy_sport", parent_key: "other", updated_at: 2.days.ago)
+    legacy = create(:activity_type, key: "legacy_sport", parent_key: "other", updated_at: 2.days.ago)
     stub_token
     stub_activity_types
 
@@ -85,7 +85,7 @@ RSpec.describe "POST /activity_types/sync", type: :request do
   end
 
   context "when the table already holds a type" do
-    let!(:stored) { ActivityType.create!(key: "running", parent_key: "other") }
+    let!(:stored) { create(:activity_type, key: "running", parent_key: "other") }
 
     def expect_table_unchanged
       expect(ActivityType.pluck(:id, :key, :parent_key)).to eq([ [ stored.id, "running", "other" ] ])

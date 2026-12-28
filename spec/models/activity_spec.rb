@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Activity do
-  let(:running_type) { ActivityType.create!(key: "running") }
+  let(:running_type) { create(:activity_type, key: "running") }
 
   it "has an activities table with the Garmin fields, timestamps and a unique index on activity_id" do
     columns = Activity.columns_hash
@@ -22,9 +22,9 @@ RSpec.describe Activity do
   end
 
   it "refuses a second row with the same activity_id" do
-    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running_type.id)
+    create(:activity, activity_id: 21_000_000_001, activity_type_id: running_type.id)
 
-    expect { Activity.create!(activity_id: 21_000_000_001, activity_name: "Other", activity_type_id: running_type.id) }.to raise_error(ActiveRecord::RecordNotUnique)
+    expect { create(:activity, activity_id: 21_000_000_001, activity_name: "Other", activity_type_id: running_type.id) }.to raise_error(ActiveRecord::RecordNotUnique)
     expect(Activity.where(activity_id: 21_000_000_001).count).to eq(1)
   end
 
@@ -42,8 +42,8 @@ RSpec.describe Activity do
   it "refuses an activity without a recorded activity type" do
     missing_type_id = running_type.id + 1
 
-    expect { Activity.create!(activity_id: 21_000_000_001) }.to raise_error(ActiveRecord::NotNullViolation)
-    expect { Activity.create!(activity_id: 21_000_000_002, activity_type_id: missing_type_id) }.to raise_error(ActiveRecord::InvalidForeignKey)
+    expect { create(:activity, activity_id: 21_000_000_001, activity_type_id: nil) }.to raise_error(ActiveRecord::NotNullViolation)
+    expect { create(:activity, activity_id: 21_000_000_002, activity_type_id: missing_type_id) }.to raise_error(ActiveRecord::InvalidForeignKey)
     expect(Activity.count).to eq(0)
   end
 end
