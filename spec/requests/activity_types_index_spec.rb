@@ -18,6 +18,24 @@ RSpec.describe "GET /activity_types", type: :request do
     )
   end
 
+  it "lists every activity type when with_activities is false" do
+    running = ActivityType.create!(key: "running")
+    ActivityType.create!(key: "trail_running", parent_key: "running")
+    ActivityType.create!(key: "cycling")
+    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running.id)
+
+    get "/activity_types", params: { with_activities: "false" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq(
+      [
+        { "key" => "cycling", "parent_key" => nil },
+        { "key" => "running", "parent_key" => nil },
+        { "key" => "trail_running", "parent_key" => "running" }
+      ]
+    )
+  end
+
   it "lists an empty array when no activity type is stored" do
     get "/activity_types"
 
