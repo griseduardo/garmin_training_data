@@ -15,6 +15,17 @@ class ActivitiesController < ApplicationController
     render json: { error: "Garmin activities response is invalid" }, status: :bad_gateway
   end
 
+  LISTED_COLUMNS = %i[
+    activity_id activity_name description start_time_local distance duration elevation_gain elevation_loss
+    average_speed max_speed calories average_hr max_hr is_pr type_id type_key parent_type_id activity_type_id
+  ].freeze
+  START_TIME_FORMAT = "%Y-%m-%d %H:%M:%S".freeze
+
+  def index
+    activities = Activity.order(start_time_local: :desc, activity_id: :desc).select(*LISTED_COLUMNS)
+    render json: activities.map { |activity| listed_attributes(activity) }
+  end
+
   def sync
     return render(json: { error: "activityType is required" }, status: :bad_request) if params[:activityType].blank?
 
@@ -25,5 +36,11 @@ class ActivitiesController < ApplicationController
     client = Garmin::Client.new(api_key: api_key)
     sync = Garmin::ActivitiesSync.new(client: client, activity_type: params[:activityType], activity_sub_type: params[:activitySubType])
     render json: sync.call
+  end
+
+  private
+
+  def listed_attributes(activity)
+    activity.slice(*LISTED_COLUMNS).merge("start_time_local" => activity.start_time_local&.strftime(START_TIME_FORMAT))
   end
 end
