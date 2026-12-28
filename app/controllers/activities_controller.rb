@@ -20,9 +20,12 @@ class ActivitiesController < ApplicationController
     average_speed max_speed calories average_hr max_hr is_pr type_id type_key parent_type_id activity_type_id
   ].freeze
   START_TIME_FORMAT = "%Y-%m-%d %H:%M:%S".freeze
+  ACTIVITY_TYPE_ID_FORMAT = /\A\d+\z/
 
   def index
-    activities = Activity.order(start_time_local: :desc, activity_id: :desc).select(*LISTED_COLUMNS)
+    return render(json: { error: "activity_type_id must be an integer" }, status: :bad_request) unless valid_activity_type_id?
+
+    activities = listed_activities.order(start_time_local: :desc, activity_id: :desc).select(*LISTED_COLUMNS)
     render json: activities.map { |activity| listed_attributes(activity) }
   end
 
@@ -39,6 +42,16 @@ class ActivitiesController < ApplicationController
   end
 
   private
+
+  def valid_activity_type_id?
+    !params.key?(:activity_type_id) || ACTIVITY_TYPE_ID_FORMAT.match?(params[:activity_type_id].to_s)
+  end
+
+  def listed_activities
+    return Activity.all unless params.key?(:activity_type_id)
+
+    Activity.where(activity_type_id: params[:activity_type_id])
+  end
 
   def listed_attributes(activity)
     activity.slice(*LISTED_COLUMNS).merge("start_time_local" => activity.start_time_local&.strftime(START_TIME_FORMAT))

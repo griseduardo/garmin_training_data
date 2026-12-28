@@ -81,4 +81,63 @@ RSpec.describe "GET /activities", type: :request do
     expect(response.parsed_body.map { |activity| activity["activity_id"] }).to eq([ 23_000_000_001 ])
     expect(a_request(:any, /.*/)).not_to have_been_made
   end
+
+  it "lists only the activities of the given activity type" do
+    trail_running_type = ActivityType.create!(key: "trail_running", parent_key: "running")
+    store_activity(activity_id: 23_000_000_001, start_time_local: "2026-08-31 07:01:18")
+    store_activity(activity_id: 23_000_000_002, start_time_local: "2026-09-01 18:30:00", activity_type: strength_type)
+    store_activity(activity_id: 23_000_000_003, start_time_local: "2026-09-05 06:45:00")
+    store_activity(activity_id: 23_000_000_004, start_time_local: "2026-09-07 08:00:00", activity_type: trail_running_type)
+
+    get "/activities", params: { activity_type_id: running_type.id.to_s }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body.map { |activity| activity["activity_id"] }).to eq([ 23_000_000_003, 23_000_000_001 ])
+    expect(response.parsed_body.map { |activity| activity["activity_type_id"] }.uniq).to eq([ running_type.id ])
+    expect(response.parsed_body.first.keys).to eq(
+      %w[
+        activity_id activity_name description start_time_local distance duration elevation_gain elevation_loss
+        average_speed max_speed calories average_hr max_hr is_pr type_id type_key parent_type_id activity_type_id
+      ]
+    )
+  end
+
+  it "lists an empty array for an activity type with no activities" do
+    store_activity(activity_id: 23_000_000_001, start_time_local: "2026-08-31 07:01:18")
+
+    get "/activities", params: { activity_type_id: strength_type.id.to_s }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq([])
+  end
+
+  it "lists an empty array for an activity type id that is not stored" do
+    store_activity(activity_id: 23_000_000_001, start_time_local: "2026-08-31 07:01:18")
+
+    get "/activities", params: { activity_type_id: (strength_type.id + 1000).to_s }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq([])
+  end
+
+  [ "abc", "-1", "1.5", "", " 1" ].each do |value|
+    it "answers 400 for an invalid activity_type_id #{value.inspect}" do
+      store_activity(activity_id: 23_000_000_001, start_time_local: "2026-08-31 07:01:18")
+
+      get "/activities", params: { activity_type_id: value }
+
+      expect(response).to have_http_status(400)
+      expect(response.parsed_body).to eq({ "error" => "activity_type_id must be an integer" })
+    end
+  end
+
+  it "lists the activities of an activity type without any HTTP request" do
+    store_activity(activity_id: 23_000_000_001, start_time_local: "2026-08-31 07:01:18")
+
+    get "/activities", params: { activity_type_id: running_type.id.to_s }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body.map { |activity| activity["activity_id"] }).to eq([ 23_000_000_001 ])
+    expect(a_request(:any, /.*/)).not_to have_been_made
+  end
 end
