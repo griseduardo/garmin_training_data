@@ -11,5 +11,5 @@
 
 ## Handoff
 
-**Feature**: activity-types-listing - slices S1 (`3a4aee1`) and S2 (`b007ec4`) committed; `check_proofs.py` 13 pass at `b007ec4`.
-**Dispatched:** 2026-12-28 - Verifier at `b007ec4` (diff `aa15e1c..b007ec4`) - returned PASS, no finding
+**Feature**: activities-listing - slices S1 (`6b02ab7`) and S2 (`963813a`) committed; `check_proofs.py` 15 pass at `963813a`.
+**Dispatched:** 2026-12-28 - Verifier at `963813a` (diff `6376627..963813a`) - returned PASS, no finding
