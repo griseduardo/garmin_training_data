@@ -1,8 +1,4 @@
 class ActivitiesController < ApplicationController
-  rescue_from(*Garmin::FailureMessage::ERRORS) do |error|
-    render json: { error: Garmin::FailureMessage.for(error) }, status: :bad_gateway
-  end
-
   rescue_from Garmin::Client::RejectedFilterError do
     render json: { error: "Garmin rejected the activity type or subtype" }, status: :unprocessable_content
   end

@@ -1,8 +1,4 @@
 class ActivityTypesController < ApplicationController
-  rescue_from(*Garmin::FailureMessage::ERRORS) do |error|
-    render json: { error: Garmin::FailureMessage.for(error) }, status: :bad_gateway
-  end
-
   rescue_from Garmin::ActivityTypesSync::InvalidResponseError do
     render json: { error: "Garmin activity types response is invalid" }, status: :bad_gateway
   end
