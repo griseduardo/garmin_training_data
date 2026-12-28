@@ -11,5 +11,5 @@
 
 ## Handoff
 
-**Feature**: activities-listing - slices S1 (`6b02ab7`) and S2 (`963813a`) committed; `check_proofs.py` 15 pass at `963813a`.
-**Dispatched:** 2026-12-28 - Verifier at `963813a` (diff `6376627..963813a`) - returned PASS, no finding
+**Feature**: refactoring-part-1 - slices S1 (`88a9a61`) and S2 (`49e7bfd`) committed; `check_proofs.py` 19 pass at `49e7bfd`.
+**Dispatched:** 2026-12-28 - Verifier at `49e7bfd` (diff `47d3367..49e7bfd`) - returned PASS, no finding
