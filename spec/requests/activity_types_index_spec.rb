@@ -52,4 +52,73 @@ RSpec.describe "GET /activity_types", type: :request do
     expect(response.parsed_body).to eq([ { "key" => "running", "parent_key" => nil } ])
     expect(a_request(:any, /.*/)).not_to have_been_made
   end
+
+  it "lists only the activity types that have activities" do
+    running = ActivityType.create!(key: "running")
+    trail_running = ActivityType.create!(key: "trail_running", parent_key: "running")
+    ActivityType.create!(key: "cycling")
+    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running.id)
+    Activity.create!(activity_id: 21_000_000_002, activity_type_id: running.id)
+    Activity.create!(activity_id: 21_000_000_003, activity_type_id: trail_running.id)
+
+    get "/activity_types", params: { with_activities: "true" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq(
+      [
+        { "key" => "running", "parent_key" => nil },
+        { "key" => "trail_running", "parent_key" => "running" }
+      ]
+    )
+  end
+
+  it "lists only the child activity type when only the child has activities" do
+    ActivityType.create!(key: "running")
+    trail_running = ActivityType.create!(key: "trail_running", parent_key: "running")
+    Activity.create!(activity_id: 21_000_000_001, activity_type_id: trail_running.id)
+
+    get "/activity_types", params: { with_activities: "true" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq([ { "key" => "trail_running", "parent_key" => "running" } ])
+  end
+
+  it "lists every activity type when no activity is stored" do
+    ActivityType.create!(key: "trail_running", parent_key: "running")
+    ActivityType.create!(key: "running")
+    ActivityType.create!(key: "cycling")
+
+    get "/activity_types", params: { with_activities: "true" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq(
+      [
+        { "key" => "cycling", "parent_key" => nil },
+        { "key" => "running", "parent_key" => nil },
+        { "key" => "trail_running", "parent_key" => "running" }
+      ]
+    )
+  end
+
+  [ "yes", "TRUE", "1", "" ].each do |value|
+    it "answers 400 for an invalid with_activities value #{value.inspect}" do
+      ActivityType.create!(key: "running")
+
+      get "/activity_types", params: { with_activities: value }
+
+      expect(response).to have_http_status(400)
+      expect(response.parsed_body).to eq({ "error" => "with_activities must be true or false" })
+    end
+  end
+
+  it "lists the activity types with activities without any HTTP request" do
+    running = ActivityType.create!(key: "running")
+    Activity.create!(activity_id: 21_000_000_001, activity_type_id: running.id)
+
+    get "/activity_types", params: { with_activities: "true" }
+
+    expect(response).to have_http_status(200)
+    expect(response.parsed_body).to eq([ { "key" => "running", "parent_key" => nil } ])
+    expect(a_request(:any, /.*/)).not_to have_been_made
+  end
 end
