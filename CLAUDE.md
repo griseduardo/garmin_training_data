@@ -21,6 +21,7 @@ Run every command from the repository root.
 - `app/models` - `ActivityType` and `Activity`.
 - `lib/tasks/garmin.rake` - `garmin:sync` and `garmin:first_start_sync`; `bin/docker-dev-start` runs the last one on every start of the `web` service.
 - `spec` - RSpec suite: request, model, service and task specs, FactoryBot factories, WebMock stubs for every Garmin call.
+- `docs/api.md` - the documentation of every endpoint: parameters, responses and errors.
 - `.specs` - spec-driven feature specs; the decision log `.specs/STATE.md` is a local file that git ignores.
 
 ## Conventions
@@ -29,6 +30,7 @@ Run every command from the repository root.
 - No comments in code: names and small single-purpose methods carry the meaning.
 - The app reads the Garmin key from the `GARMIN_API_KEY` environment variable, set in `.env` as `GARMIN_API_KEY=<your-key>`. Never read, print or commit `.env` or any key, token or credential.
 - Tests never reach the real Garmin API: stub each call with WebMock.
+- Whenever an endpoint is created or changed - its route, parameters, response fields or error messages - check `docs/api.md` and update it in the same commit.
 - Test names describe the behaviour in plain words and never carry a requirement ID tag such as `CLEAN-12`.
 - `.specs/` is tracked in git and committed with the code of each slice (AD-001), except `.specs/STATE.md` and the lessons files, which git ignores (AD-002).
 

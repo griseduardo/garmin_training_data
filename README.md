@@ -60,6 +60,10 @@ docker compose down
 
 The database lives in the `postgres_data` volume and survives a restart.
 
+## Endpoints
+
+Every endpoint, with its parameters, responses and errors, is documented in [docs/api.md](docs/api.md).
+
 ## Tests and lint
 
 Run the tests:
