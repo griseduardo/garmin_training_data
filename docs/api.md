@@ -35,7 +35,7 @@ Lists the stored activity types, ordered by `key`. It makes no request to Garmin
 
 | Parameter | Required | Values | Default |
 | --- | --- | --- | --- |
-| `with_activities` | no | `true` or `false` | `false` |
+| `with_activities` | no | The string `true` or the string `false`; a JSON boolean is refused | `false` |
 
 - `with_activities=false` lists every stored activity type.
 - `with_activities=true` lists only the activity types that have at least one stored activity. When no activity is stored, it lists every activity type.
@@ -62,7 +62,7 @@ An empty database answers `[]`.
 | Status | When | Body |
 | --- | --- | --- |
 | `200` | Always, unless the parameter is invalid | The array above |
-| `400` | `with_activities` is given with any value other than `true` or `false`, the empty string included | `{"error": "with_activities must be true or false"}` |
+| `400` | `with_activities` is given with any value other than the string `true` or the string `false`, the empty string and a JSON boolean included | `{"error": "with_activities must be true or false"}` |
 
 ## POST /activity_types/sync
 
