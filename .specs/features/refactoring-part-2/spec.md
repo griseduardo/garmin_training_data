@@ -53,6 +53,7 @@ None - the change removes a rake task and moves tests; every Garmin call stays s
 - Q3 What to remove of LESSONS.md and lessons.json: "apagar os dois e colocar no CLAUDE.md para não serem gerados novamente" - criteria CLEAN-02, CLEAN-03
 - Q4 What must never happen: "Minha lista (Recomendado)" - N1 to N4; criteria CLEAN-07, CLEAN-24, CLEAN-25, CLEAN-26
 - Q5 `Garmin::ConnectionCheck` deleted, lessons `.gitignore` lines kept, two slices without tasks.md: "Aprovo com os padrões" - criteria CLEAN-04, CLEAN-10; Assumptions
+- Q6 Requirement IDs in test names, asked during S2: "remover dos testes o texto CLEAN-número, e colocar no CLAUDE.md para não colocar essas tags" - criteria CLEAN-27; checks C12, C13 prove the tested criteria by running their spec files
 
 
 ## User Stories
@@ -118,6 +119,8 @@ None - the change removes a rake task and moves tests; every Garmin call stays s
 25. **CLEAN-25** The examples of `spec/tasks/garmin_sync_spec.rb`, `spec/tasks/garmin_first_start_sync_spec.rb`, `spec/requests/activity_types_sync_spec.rb` and `spec/requests/activities_sync_spec.rb` SHALL stay as they are at `998b13d` and SHALL pass.
 26. **CLEAN-26** The commits of this feature SHALL track no file named `.env` or `.env.*` and SHALL hold no Garmin key or token value.
 
+27. **CLEAN-27** The CLAUDE.md SHALL state that test names carry no requirement ID tag, and no test name under `spec/` SHALL start with a requirement ID such as `CLEAN-12`.
+
 **Independent Test**: `bin/rails -T garmin` lists two tasks, and `bundle exec rspec spec/services/garmin/client_spec.rb` passes.
 
 ---
@@ -164,6 +167,12 @@ Proof: `! git ls-files | grep -qE '(^|/)\.env' && ! git diff 998b13d HEAD | grep
 
 **C11** - Layout names only the two sync tasks, and the check spec is gone (CLEAN-11)
 Proof: `test ! -e spec/tasks/garmin_check_connection_spec.rb && ! grep -qF 'check_connection' CLAUDE.md && grep -qF 'garmin:first_start_sync' CLAUDE.md`
+
+**C12** - No requirement ID in test names, and the rule in CLAUDE.md (CLEAN-27)
+Proof: `! grep -rqE '^\s*it "[A-Z]+-[0-9]+ ' spec && grep -qF 'requirement ID tag' CLAUDE.md`
+
+**C13** - Task and Client specs green (CLEAN-09, CLEAN-10, CLEAN-12, CLEAN-13, CLEAN-14, CLEAN-15, CLEAN-16, CLEAN-17, CLEAN-18, CLEAN-19, CLEAN-20, CLEAN-21, CLEAN-22, CLEAN-23, CLEAN-24)
+Proof: `docker compose run --rm -e RAILS_ENV=test web bash -c "bin/rails db:prepare && bundle exec rspec spec/tasks/garmin_tasks_spec.rb spec/services/garmin/client_spec.rb"`
 
 ---
 
