@@ -11,5 +11,5 @@
 
 ## Handoff
 
-**Feature**: refactoring-part-1 - slices S1 (`88a9a61`) and S2 (`49e7bfd`) committed; `check_proofs.py` 19 pass at `49e7bfd`.
-**Dispatched:** 2026-12-28 - Verifier at `49e7bfd` (diff `47d3367..49e7bfd`) - returned PASS, no finding
+**Feature**: initial-docs - single slice committed (`aa8a183`); `check_proofs.py` 19 pass at `aa8a183`.
+**Dispatched:** 2026-12-29 - Verifier at `aa8a183` (diff `135407c..aa8a183`) - returned PASS, no finding
